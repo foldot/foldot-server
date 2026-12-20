@@ -13,6 +13,19 @@ export function createService(file: string, origin?: string) {
   const db = new DatabaseSync(file);
   const store = storage(db);
   const clients = new Map<WebSocket, string>();
+  const cursors = new Map<WebSocket, { id: string; last: number }>();
+  function relay(sender: WebSocket, cursor: { page: string; x: number; y: number } | null) {
+    const message = JSON.stringify({ id: cursors.get(sender)!.id, cursor });
+    for (const peer of cursors.keys()) {
+      if (
+        peer !== sender &&
+        clients.get(peer) === clients.get(sender) &&
+        peer.readyState === WebSocket.OPEN &&
+        peer.bufferedAmount < limit
+      )
+        peer.send(message);
+    }
+  }
   const allowed = (req: IncomingMessage) =>
     !req.headers.origin ||
     (origin
@@ -65,6 +78,10 @@ export function createService(file: string, origin?: string) {
     ws.on('error', () => ws.terminate());
     ws.on('close', () => {
       clearTimeout(timeout);
+      if (cursors.has(ws)) {
+        relay(ws, null);
+        cursors.delete(ws);
+      }
       clients.delete(ws);
     });
     ws.on('message', (data: Buffer, binary) => {
@@ -82,7 +99,35 @@ export function createService(file: string, origin?: string) {
         clients.set(ws, id);
         return ws.send(row);
       }
-      if (!binary) return ws.close(1003);
+      if (!binary) {
+        if (data.length > 512) return ws.close(1009);
+        const peer = cursors.get(ws);
+        if (!peer) {
+          if (data.toString() !== 'cursors') return ws.close(1003);
+          cursors.set(ws, { id: randomBytes(8).toString('hex'), last: 0 });
+          return;
+        }
+        try {
+          const p = JSON.parse(data.toString());
+          if (p === null) {
+            relay(ws, null);
+            return;
+          }
+          if (
+            typeof p.page !== 'string' ||
+            !/^[\w.:-]{1,128}$/.test(p.page) ||
+            ![p.x, p.y].every((v) => Number.isFinite(v) && Math.abs(v) < 1e8)
+          )
+            return ws.close(1007);
+          const now = Date.now();
+          if (now - peer.last < 25) return;
+          peer.last = now;
+          relay(ws, { page: p.page, x: p.x, y: p.y });
+        } catch {
+          ws.close(1007);
+        }
+        return;
+      }
       const doc = new LoroDoc();
       try {
         doc.import(store.load(room)!);

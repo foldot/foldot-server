@@ -80,3 +80,35 @@ test('commits broadcast in the same room and survive restart', async (t) => {
   app = await listen(file);
   assert.equal((await connect(app, room)).doc.getMap('meta').get('title'), 'Board');
 });
+test('presence is opt-in, room scoped and ephemeral', async (t) => {
+  const app = await listen();
+  t.after(app.close);
+  const createRoom = async () => (await (await create(app, seed().export({ mode: 'snapshot' }))).json()).room;
+  const room = await createRoom();
+  const { client: a } = await connect(app, room),
+    { client: b } = await connect(app, room),
+    { client: old } = await connect(app, room),
+    { client: other } = await connect(app, await createRoom());
+  const unexpected = [];
+  for (const ws of [old, other]) ws.on('message', (m) => unexpected.push(m.toString()));
+  const subscribe = async (ws) => {
+    ws.send('cursors');
+    const pong = once(ws, 'pong');
+    ws.ping();
+    await pong;
+  };
+  await subscribe(other);
+  await subscribe(b);
+  await subscribe(a);
+  const cursor = { page: 'first', x: 32, y: 82 };
+  const next = once(b, 'message', { signal: AbortSignal.timeout(3000) });
+  a.send(JSON.stringify(cursor));
+  const event = JSON.parse((await next)[0]);
+  assert.deepEqual(event.cursor, cursor);
+  const leave = once(b, 'message', { signal: AbortSignal.timeout(3000) });
+  a.close();
+  assert.deepEqual(JSON.parse((await leave)[0]), { id: event.id, cursor: null });
+  const copy = await connect(app, room);
+  assert.deepEqual(copy.doc.toJSON(), seed().toJSON());
+  assert.deepEqual(unexpected, []);
+});
