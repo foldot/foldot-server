@@ -387,3 +387,26 @@ test('normalized vector contours persist and malformed coordinates fail before S
   assert.throws(() => repo.write('logo', snapshot(d), d));
   db.close();
 });
+test('topic edges project to SQL while collapsed descendants stay out of reviews', () => {
+  const d = fixture(),
+    db = new DatabaseSync(':memory:'),
+    repo = storage(db);
+  for (const id of ['root', 'child']) {
+    const row = d.getMap('shapes').setContainer(id, new LoroMap());
+    for (const [key, value] of Object.entries({
+      ...d.getMap('shapes').get('frame').toJSON(),
+      kind: 'topic',
+      text: id,
+    }))
+      row.set(key, value);
+    if (id === 'child') row.set('branchOf', 'root');
+    else row.set('collapsed', true);
+  }
+  repo.write('topics', snapshot(d), d, true);
+  const doc = repo.read('topics').data;
+  assert.equal(doc.shapes.find((s) => s.id === 'child').branchOf, 'root');
+  assert.ok(!viewPayload(doc).includes('shape:child'));
+  d.getMap('shapes').get('root').set('branchOf', 'child');
+  assert.throws(() => repo.write('topics', snapshot(d), d));
+  db.close();
+});
