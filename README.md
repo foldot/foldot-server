@@ -75,3 +75,5 @@ Path points accept either a pair of coordinates or six numbers including two rel
 When a new edge races deletion of its target, the shared projection checks the target's deletion history. It omits dangling wires and replies from current rows and retains the CRDT checkpoint for undo. Unknown references still fail validation. Before updating, back up the volume and upgrade editors and server together.
 
 Imported vectors persist as native shapes. Filled contours may have an optional boolean noStroke property. No SVG markup is required for persistence.
+
+Widget property maps are projected to plain string dictionaries in SQLite. The service does not execute widget code, and review links omit custom properties and component identifiers.

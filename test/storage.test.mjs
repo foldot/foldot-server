@@ -275,3 +275,19 @@ test('filled vectors can omit an outline in durable storage', () => {
   assert.equal(repo.read('shape').data.shapes.find((s) => s.id === 'button').noStroke, true);
   db.close();
 });
+test('widget fields survive SQL projection but are excluded from review data', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    d = fixture();
+  const s = d.getMap('shapes').get('button');
+  s.set('kind', 'embed');
+  s.set('component', 'widget');
+  const props = s.ensureMergeableMap('props');
+  props.set('count', '42');
+  props.set('description', '"Local details"');
+  repo.write('widget', snapshot(d), d, true);
+  const data = repo.read('widget').data;
+  assert.equal(data.shapes.find((v) => v.id === 'button').props.count, '42');
+  assert.equal(viewPayload(data).includes('Local details'), false);
+  db.close();
+});
