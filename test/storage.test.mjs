@@ -161,3 +161,13 @@ test('branching wires are independent graph entities in the same room', () => {
   assert.equal(repo.read('diagram').data.shapes.filter((s) => s.kind === 'wire').length, 2);
   db.close();
 });
+import { viewPayload } from '../dist/views.js';
+test('review projections exclude hidden frames, descendants and discussions', () => {
+  const source = project(fixture());
+  const frame = source.shapes.find((s) => s.id === 'frame');
+  frame.hidden = true;
+  source.shapes.push({ ...frame, kind: 'comment', id: 'question', hidden: false, text: 'Draft comment' });
+  const view = JSON.parse(viewPayload(source));
+  assert.equal(view.entities.filter((e) => e.id.startsWith('shape:')).length, 0);
+  assert.deepEqual(view.relations, []);
+});

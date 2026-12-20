@@ -30,7 +30,7 @@ GET /health returns `ok`. The default bind address outside Docker is 127.0.0.1. 
 
 ## Deployment boundary
 
-Use this alpha with a small trusted group. The room key grants write access. Request origin checks are browser safeguards. The service has no user accounts, read-only roles, quotas, key rotation, automatic expiry or end-to-end encryption. Rooms and their edit history persist until the operator removes the data. Treat the database and backups as sensitive.
+Use this alpha with a small trusted group. The room key grants write access. Request origin checks are browser safeguards. The service has no user accounts, per-user roles, quotas, edit key rotation, automatic expiry or end-to-end encryption. Rooms and their edit history persist until the operator removes the data. Treat the database and backups as sensitive.
 
 Keep the default loopback binding for local use. Protect a shared installation with TLS, authentication, rate limiting and storage limits at the reverse proxy. Avoid exposing an anonymous instance on the public internet. Back up the database with SQLite backup tools or stop the service before copying the whole data directory. Run one writer per data directory.
 
@@ -57,3 +57,9 @@ Comment records and replyTo edges require a compatible editor and server startin
 Starting with alpha.12 the shared contract reads inline text attributes from Loro and projects them into normalized UTF-16 ranges for SQLite. Upgrade both editor and service before using formatting. Previous boards without formatting remain readable.
 
 The alpha.13 contract supports independent wire entities. Each has from and to relationship rows targeting distinct visible object types on one page. Multiple wires can share either endpoint. Their routing and labels are entity properties. Existing prototype links remain supported.
+
+### Revocable review links
+
+POST JSON to /views with the room edit key in the room field and action set to enable or revoke. Enabling returns a separate view token. It remains stable until revocation. Forward /views through the same trusted proxy as /rooms. Send view: followed by the token as the first text frame on /sync. Viewers receive the current filtered graph, then a new graph after each committed change. Binary edits and other client messages are rejected on this channel. Revocation closes active viewers and invalidates the token. All editors can manage the room's shared view link.
+
+Treat review links as sensitive. Visible objects, their source images, all page names and visible text are sent to viewers. Cropped pixels are still present in the original image. Hidden layers, comments, extension props and operation history are excluded. Recipients can save received data. Revocation prevents future updates and cannot erase copies. Full graph delivery favors small trusted review groups.

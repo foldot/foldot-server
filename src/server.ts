@@ -1,3 +1,4 @@
+import { viewLinks, viewPayload } from './views.js';
 import { storage } from './store.js';
 import { createServer, type IncomingMessage } from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -12,6 +13,24 @@ const newKey = () => randomBytes(24).toString('hex');
 export function createService(file: string, origin?: string) {
   const db = new DatabaseSync(file);
   const store = storage(db);
+  const links = viewLinks(db);
+  const viewers = new Map<WebSocket, string>();
+  const sendView = (room: string) => {
+    let payload: string | undefined;
+    for (const [client, id] of viewers) {
+      if (id !== room || client.readyState !== WebSocket.OPEN) continue;
+      if (client.bufferedAmount > limit) {
+        client.terminate();
+        continue;
+      }
+      try {
+        payload ??= viewPayload(store.read(room)!.data);
+        client.send(payload);
+      } catch {
+        client.close(1011);
+      }
+    }
+  };
   const clients = new Map<WebSocket, string>();
   const cursors = new Map<WebSocket, { id: string; last: number }>();
   function relay(sender: WebSocket, cursor: { page: string; x: number; y: number } | null) {
@@ -34,8 +53,44 @@ export function createService(file: string, origin?: string) {
   const server = createServer((req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (req.url === '/health' && req.method === 'GET') return res.end('ok');
-    if (req.url !== '/rooms' || req.method !== 'POST') return res.writeHead(404).end();
+    if ((req.url !== '/rooms' && req.url !== '/views') || req.method !== 'POST')
+      return res.writeHead(404).end();
     if (!allowed(req)) return res.writeHead(403).end();
+    if (req.url === '/views') {
+      if (req.headers['content-type'] !== 'application/json') return res.writeHead(415).end();
+      let body = '';
+      req.on('data', (chunk: Buffer) => {
+        if (body.length + chunk.length > 256) {
+          if (!res.writableEnded) res.writeHead(413).end();
+          return;
+        }
+        body += chunk.toString();
+      });
+      req.on('error', () => res.destroy());
+      req.on('end', () => {
+        if (res.writableEnded) return;
+        try {
+          const { room, action } = JSON.parse(body);
+          if (typeof room !== 'string' || !/^[a-f0-9]{48}$/.test(room) || !store.load(room))
+            return res.writeHead(404).end();
+          if (action === 'enable')
+            return res
+              .writeHead(200, { 'Content-Type': 'application/json' })
+              .end(JSON.stringify({ view: links.enable(room) }));
+          if (action !== 'revoke') return res.writeHead(400).end();
+          links.revoke(room);
+          for (const [viewer, key] of viewers)
+            if (key === room) {
+              viewers.delete(viewer);
+              viewer.close(1008);
+            }
+          res.writeHead(204).end();
+        } catch {
+          res.writeHead(400).end();
+        }
+      });
+      return;
+    }
     if (req.headers['content-type'] !== 'application/octet-stream') return res.writeHead(415).end();
     const chunks: Buffer[] = [];
     let size = 0;
@@ -82,12 +137,27 @@ export function createService(file: string, origin?: string) {
         relay(ws, null);
         cursors.delete(ws);
       }
+      viewers.delete(ws);
       clients.delete(ws);
     });
     ws.on('message', (data: Buffer, binary) => {
+      if (viewers.has(ws)) return ws.close(1008);
       const room = clients.get(ws);
       if (!room) {
+        if (binary || data.length > 64) return ws.close(1008);
         const id = data.toString();
+        if (/^view:[a-f0-9]{48}$/.test(id)) {
+          try {
+            const room = links.resolve(id.slice(5));
+            if (!room) return ws.close(1008);
+            const payload = viewPayload(store.read(room)!.data);
+            clearTimeout(timeout);
+            viewers.set(ws, room);
+            return ws.send(payload);
+          } catch {
+            return ws.close(1011);
+          }
+        }
         let row;
         try {
           row = !binary && /^[a-f0-9]{48}$/.test(id) && store.load(id);
@@ -137,6 +207,7 @@ export function createService(file: string, origin?: string) {
           const body = doc.export({ mode: 'snapshot' });
           if (body.length > limit) return ws.close(1009);
           store.write(room, body, doc);
+          sendView(room);
           for (const [client, key] of clients)
             if (client !== ws && key === room && client.readyState === WebSocket.OPEN) {
               if (client.bufferedAmount > limit) client.terminate();

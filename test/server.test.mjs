@@ -112,3 +112,71 @@ test('presence is opt-in, room scoped and ephemeral', async (t) => {
   assert.deepEqual(copy.doc.toJSON(), seed().toJSON());
   assert.deepEqual(unexpected, []);
 });
+test('viewer links receive projected state, update live and can be revoked', async (t) => {
+  const app = await listen();
+  t.after(app.close);
+  const d = seed();
+  d.getMap('meta').set('title', 'Former title');
+  d.commit();
+  d.getMap('meta').set('title', 'Review');
+  const { room } = await (await create(app, d.export({ mode: 'snapshot' }))).json();
+  const manage = async (action) =>
+    fetch(app.url + '/views', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room, action }),
+    });
+  const { view } = await (await manage('enable')).json();
+  assert.notEqual(view, room);
+  assert.equal((await (await manage('enable')).json()).view, view);
+  const watcher = new WebSocket(app.sync);
+  await once(watcher, 'open');
+  const message = () =>
+    once(watcher, 'message', { signal: AbortSignal.timeout(3000) }).then(([m]) => m.toString());
+  const first = message();
+  watcher.send('view:' + view);
+  const text = await first;
+  assert.equal(JSON.parse(text).entities[0].properties.title, 'Review');
+  assert.ok(!text.includes('Former title') && !text.includes(room));
+  const { client, doc } = await connect(app, room);
+  const from = doc.version();
+  doc.getMap('meta').set('title', 'Updated');
+  const fresh = message();
+  client.send(doc.export({ mode: 'update', from }));
+  assert.equal(JSON.parse(await fresh).entities[0].properties.title, 'Updated');
+  const closed = once(watcher, 'close');
+  assert.equal((await manage('revoke')).status, 204);
+  assert.equal((await closed)[0], 1008);
+  assert.notEqual((await (await manage('enable')).json()).view, view);
+});
+test('a review link survives service restart, stays read-only and never changes the room', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pinraft-review-')),
+    file = join(dir, 'room.db');
+  let app = await listen(file);
+  t.after(async () => {
+    await app.close();
+    rmSync(dir, { recursive: true });
+  });
+  const { room } = await (await create(app, seed().export({ mode: 'snapshot' }))).json();
+  const { view } = await (
+    await fetch(app.url + '/views', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room, action: 'enable' }),
+    })
+  ).json();
+  await app.close();
+  app = await listen(file);
+  const viewer = new WebSocket(app.sync);
+  await once(viewer, 'open');
+  const first = once(viewer, 'message', { signal: AbortSignal.timeout(3000) });
+  viewer.send('view:' + view);
+  assert.equal(JSON.parse((await first)[0]).contract, 'pinraft.board/1');
+  const closed = once(viewer, 'close', { signal: AbortSignal.timeout(3000) });
+  const other = seed();
+  other.getMap('meta').set('title', 'Not accepted');
+  viewer.send(other.export({ mode: 'snapshot' }));
+  assert.equal((await closed)[0], 1008);
+  const { doc } = await connect(app, room);
+  assert.equal(doc.getMap('meta').get('title'), undefined);
+});
