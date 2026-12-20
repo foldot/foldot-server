@@ -200,3 +200,14 @@ test('parametric shapes survive SQL and reject invalid vertex counts', () => {
   assert.throws(() => repo.write('star', snapshot(d), d));
   db.close();
 });
+test('layer names are independent from visible text in storage', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    d = fixture();
+  d.getMap('shapes').get('button').set('name', 'Primary action');
+  repo.write('named', snapshot(d), d, true);
+  const item = repo.read('named').data.shapes.find((s) => s.id === 'button');
+  assert.equal(item.name, 'Primary action');
+  assert.equal(item.text, 'button');
+  db.close();
+});

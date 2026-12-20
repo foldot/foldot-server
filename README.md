@@ -67,3 +67,5 @@ Treat review links as sensitive. Visible objects, their source images, all page 
 Frame alignment and distribution are validated and stored with the frame. Children retain their original geometry. Their rendered positions are computed locally by the SDK.
 
 Parametric shape definitions are stored as typed properties. Polygon and star counts, star radius, stroke color and dash pattern are validated before commit.
+
+An optional layer name is stored independently of object text and must be at most 160 characters.
