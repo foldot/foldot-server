@@ -321,3 +321,25 @@ test('voting is ephemeral, isolated and excludes hidden notes and live totals', 
   assert.equal(result.options.find((v) => v.id === 'a').count, 1);
   assert.deepEqual((await connect(app, key)).doc.toJSON(), d.toJSON());
 });
+test('a rejected update is discarded before another editor commits to the same room', async (t) => {
+  const app = await listen();
+  t.after(app.close);
+  const { room } = await (await create(app, seed().export({ mode: 'snapshot' }))).json();
+  const a = await connect(app, room),
+    b = await connect(app, room);
+  const edit = async (peer, key, value, event) => {
+    const from = peer.doc.version();
+    peer.doc.getMap('meta').set(key, value);
+    const waiting = once(peer.client, event, { signal: AbortSignal.timeout(4000) });
+    peer.client.send(peer.doc.export({ mode: 'update', from }));
+    return (await waiting)[0];
+  };
+  const remote = once(b.client, 'message', { signal: AbortSignal.timeout(4000) });
+  assert.equal((await edit(a, 'title', 'Committed', 'message')).toString(), 'saved');
+  b.doc.import((await remote)[0]);
+  assert.equal(await edit(a, 'paper', 'invalid', 'close'), 1007);
+  assert.equal((await edit(b, 'title', 'Final', 'message')).toString(), 'saved');
+  const c = await connect(app, room);
+  assert.equal(c.doc.getMap('meta').get('title'), 'Final');
+  assert.equal(c.doc.getMap('meta').get('paper'), undefined);
+});

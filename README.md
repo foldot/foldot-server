@@ -120,3 +120,9 @@ Compound geometry uses normalized closed contours. The projection checks finite 
 ## License
 
 MIT. This service uses ws and loro-crdt under their respective licenses.
+
+## Measuring a geometry edit
+
+After building, run `node bench/roundtrip.mjs 10000 --disk` to create a temporary database, import a board of 10,000 connected notes and measure 15 local WebSocket edits. The median includes the client send and server acknowledgement. For projection writes alone use `node bench/storage.mjs 10000`, adding --full to force full projection. This benchmark excludes browser rendering, network latency and review subscribers.
+
+The writer keeps at most eight active committed documents with a combined snapshot byte budget of 32 MiB. Runtime memory can exceed the serialized size. Closing the last editor evicts its room. Rejected updates discard the speculative replica. For a small geometry-only update, the writer validates changed rows and commits them with the checkpoint and revision. Structural changes use full projection. Keep one process per database.

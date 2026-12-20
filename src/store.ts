@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { LoroDoc } from 'loro-crdt';
-import { project, toGraph, fromGraph, contract, type Graph } from '../dist/shared/contract.js';
+import { validate, project, toGraph, fromGraph, contract, type Graph } from '../dist/shared/contract.js';
 
 export function storage(db: DatabaseSync) {
   db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;');
@@ -36,8 +36,35 @@ export function storage(db: DatabaseSync) {
     };
     return { revision: Number(row.revision), data: fromGraph(graph) };
   }
-  function write(room: string, body: Uint8Array, doc: LoroDoc, create = false) {
-    const graph = toGraph(project(doc));
+  const lookup = db.prepare('SELECT type,properties FROM entities WHERE room=? AND id=?');
+  const move = db.prepare('UPDATE entities SET properties=? WHERE room=? AND id=?');
+  type Frontiers = ReturnType<LoroDoc['frontiers']>;
+  // The caller supplies the exact frontier of the last committed room snapshot.
+  // Accept only geometry-only diffs on existing map rows. All other changes
+  // pass through the complete graph projection and relation validator.
+  function positions(room: string, doc: LoroDoc, previous: Frontiers) {
+    const diffs = doc.diff(previous, doc.frontiers(), true);
+    if (!diffs.length || diffs.length > 256 || head.get(room)?.contract !== contract) return;
+    const result: { id: string; properties: string }[] = [];
+    for (const [container, diff] of diffs) {
+      if (diff.type !== 'map' || Object.keys(diff.updated).length !== 1 || !diff.updated.geometry) return;
+      const path = doc.getPathToContainer(container);
+      if (!path || path.length !== 2 || path[0] !== 'shapes' || typeof path[1] !== 'string') return;
+      const geometry = diff.updated.geometry;
+      if (typeof geometry !== 'object' || Object.keys(geometry).sort().join(',') !== 'angle,height,width,x,y')
+        return;
+      const id = 'shape:' + path[1],
+        row = lookup.get(room, id);
+      if (!row || row.type === 'wire') return;
+      const properties = { ...JSON.parse(String(row.properties)), ...geometry };
+      validate({ version: 1, title: '', shapes: [{ ...properties, id: path[1], kind: row.type }] });
+      result.push({ id, properties: JSON.stringify(properties) });
+    }
+    return result;
+  }
+  function write(room: string, body: Uint8Array, doc: LoroDoc, create = false, previous?: Frontiers) {
+    const changed = !create && previous ? positions(room, doc, previous) : undefined;
+    const graph = changed ? undefined : toGraph(project(doc));
     db.exec('BEGIN IMMEDIATE');
     try {
       if (create) db.prepare('INSERT INTO rooms(id,body) VALUES (?,?)').run(room, body);
@@ -47,14 +74,19 @@ export function storage(db: DatabaseSync) {
         room,
         contract,
       );
-      const keep = new Set(graph.entities.map((s) => s.id));
-      for (const row of db.prepare('SELECT id FROM entities WHERE room=?').all(room))
-        if (!keep.has(String(row.id))) drop.run(room, row.id);
-      for (const e of graph.entities) put.run(room, e.id, e.type, JSON.stringify(e.properties));
-      const slots = new Set(graph.relations.map((r) => r.from + '/' + r.kind));
-      for (const r of edges.all(room))
-        if (!slots.has(r.from + '/' + r.kind)) unlink.run(room, r.from, r.kind);
-      for (const r of graph.relations) link.run(room, r.from, r.kind, r.target);
+      if (changed) {
+        for (const item of changed)
+          if (move.run(item.properties, room, item.id).changes !== 1) throw Error('Missing shape');
+      } else if (graph) {
+        const keep = new Set(graph.entities.map((s) => s.id));
+        for (const row of db.prepare('SELECT id FROM entities WHERE room=?').all(room))
+          if (!keep.has(String(row.id))) drop.run(room, row.id);
+        for (const e of graph.entities) put.run(room, e.id, e.type, JSON.stringify(e.properties));
+        const slots = new Set(graph.relations.map((r) => r.from + '/' + r.kind));
+        for (const r of edges.all(room))
+          if (!slots.has(r.from + '/' + r.kind)) unlink.run(room, r.from, r.kind);
+        for (const r of graph.relations) link.run(room, r.from, r.kind, r.target);
+      }
       db.exec('COMMIT');
     } catch (err) {
       db.exec('ROLLBACK');

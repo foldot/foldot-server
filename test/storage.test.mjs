@@ -410,3 +410,59 @@ test('topic edges project to SQL while collapsed descendants stay out of reviews
   assert.throws(() => repo.write('topics', snapshot(d), d));
   db.close();
 });
+test('geometry fast path updates exactly changed objects and rolls back invalid or failed commits', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    d = fixture();
+  const root = d.getMap('shapes');
+  repo.write('move', snapshot(d), d, true);
+  db.exec(
+    'CREATE TABLE touched(id TEXT);CREATE TRIGGER touchedShape AFTER UPDATE ON entities BEGIN INSERT INTO touched VALUES(new.id); END;',
+  );
+  const before = d.frontiers();
+  const item = root.get('button');
+  item.set('geometry', { x: 15, y: 26, width: 160, height: 60, angle: 0.25 });
+  const updated = snapshot(d);
+  repo.write('move', updated, d, false, before);
+  assert.deepEqual(
+    db
+      .prepare('select id from touched')
+      .all()
+      .map((r) => r.id),
+    ['shape:button'],
+  );
+  assert.deepEqual(toGraph(repo.read('move').data), toGraph(project(d)));
+  assert.equal(repo.read('move').revision, 2);
+  const current = d.frontiers();
+  item.set('geometry', { x: 12, y: 19, width: -1, height: 60, angle: 0 });
+  assert.throws(() => repo.write('move', snapshot(d), d, false, current));
+  assert.deepEqual(repo.load('move'), updated);
+  item.set('geometry', { x: 12, y: 19, width: 160, height: 60, angle: 0 });
+  db.exec("CREATE TRIGGER rollbackMove BEFORE UPDATE ON entities BEGIN SELECT RAISE(ABORT,'fail'); END;");
+  assert.throws(() => repo.write('move', snapshot(d), d, false, current));
+  assert.equal(repo.read('move').revision, 2);
+  assert.deepEqual(repo.load('move'), updated);
+  db.close();
+});
+test('incremental SQL projection agrees with full projection across mixed peer updates', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    source = fixture();
+  repo.write('mixed', snapshot(source), source, true);
+  for (let i = 0; i < 75; i++) {
+    const server = new LoroDoc();
+    server.import(repo.load('mixed'));
+    const previous = server.frontiers(),
+      from = source.version();
+    const entry = source.getMap('shapes').get(i % 2 ? 'frame' : 'button');
+    entry.set('geometry', { x: i, y: 200 - i, width: 140, height: 63, angle: 0 });
+    if (i % 5 === 0) entry.set('text', 'Update ' + i);
+    if (i % 7 === 0) source.getMap('shapes').get('button').set('to', 'frame');
+    server.import(source.export({ mode: 'update', from }));
+    repo.write('mixed', snapshot(server), server, false, previous);
+    assert.deepEqual(toGraph(repo.read('mixed').data), toGraph(project(source)));
+    assert.equal(repo.read('mixed').revision, i + 2);
+    server.free();
+  }
+  db.close();
+});

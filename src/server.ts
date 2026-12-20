@@ -36,6 +36,25 @@ export function createService(file: string, origin?: string) {
     }
   };
   const clients = new Map<WebSocket, string>();
+  // Only retain active, committed replicas. Remove a document while importing
+  // so every early return discards the speculative state in finally.
+  const active = new Map<string, { doc: LoroDoc; bytes: number }>();
+  let retained = 0;
+  function take(key: string) {
+    const entry = active.get(key);
+    if (entry) {
+      active.delete(key);
+      retained -= entry.bytes;
+    }
+    return entry?.doc;
+  }
+  function keep(key: string, doc: LoroDoc, bytes: number) {
+    while (active.size && (active.size >= 8 || retained + bytes > 32 * 1024 * 1024)) {
+      take(active.keys().next().value!)?.free();
+    }
+    active.set(key, { doc, bytes });
+    retained += bytes;
+  }
   const clocks = timers();
   const votes = voting((room) => store.read(room)?.data);
   type Broadcast = { x: number; y: number; width: number; height: number };
@@ -168,6 +187,7 @@ export function createService(file: string, origin?: string) {
         votes.leave(room, ws);
       }
       clients.delete(ws);
+      if (room && ![...clients.values()].includes(room)) take(room)?.free();
     });
     ws.on('message', (data: Buffer, binary) => {
       if (viewers.has(ws)) return ws.close(1008);
@@ -266,15 +286,20 @@ export function createService(file: string, origin?: string) {
         }
         return;
       }
-      const doc = new LoroDoc();
+      const cached = take(room);
+      const doc = cached ?? new LoroDoc();
+      let committed = false;
       try {
-        doc.import(store.load(room)!);
+        if (!cached) doc.import(store.load(room)!);
+        const previous = doc.frontiers();
         const changes = doc.import(data);
         if (changes.pending?.size || doc.getMap('meta').get('version') !== 1) return ws.close(1008);
         if (changes.success.size) {
           const body = doc.export({ mode: 'snapshot' });
           if (body.length > limit) return ws.close(1009);
-          store.write(room, body, doc);
+          store.write(room, body, doc, false, previous);
+          keep(room, doc, body.length);
+          committed = true;
           sendView(room);
           for (const [client, key] of clients)
             if (client !== ws && key === room && client.readyState === WebSocket.OPEN) {
@@ -286,12 +311,13 @@ export function createService(file: string, origin?: string) {
       } catch {
         ws.close(1007);
       } finally {
-        doc.free();
+        if (!committed) doc.free();
       }
     });
   });
   server.on('close', () => {
     wss.close();
+    for (const room of active.keys()) take(room)?.free();
     db.close();
   });
   return {
