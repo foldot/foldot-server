@@ -2,7 +2,13 @@
 
 A small, single-process collaboration service for the [Pinraft canvas](https://github.com/pinraft/pinraft) and [React SDK](https://github.com/pinraft/pinraft-sdk). WebSocket clients exchange Loro updates. SQLite holds the latest durable snapshot of each room.
 
+[Run](#run) · [Deployment](#deployment-boundary) · [Sync](#protocol-v1) · [Persistence](#structured-persistence) · [Room versions](#room-version-history)
+
 ## Run
+
+Use the [web repository’s Compose setup](https://github.com/pinraft/pinraft#self-host-with-collaboration) for the complete product. For a standalone server, download the [.tar.gz release asset](https://github.com/pinraft/pinraft-server/releases) containing dist, package.json and the lockfile. Extract it in a new directory and run `npm ci --omit=dev` followed by `npm start`. GitHub’s automatic source archive requires a build.
+
+### Build from source
 
 Use Node.js 22.18+ or 24. The built-in SQLite module may emit an experimental warning.
 
@@ -21,22 +27,49 @@ docker run --rm -p 127.0.0.1:8787:8787 -v pinraft-data:/app/data pinraft-server
 
 GET /health returns `ok`. The default bind address outside Docker is 127.0.0.1. HOST, PORT, DATA_DIR and ORIGIN override the defaults. The default data directory is ./data. Use the same origin for the web app and API. If a reverse proxy rewrites Host, set ORIGIN to the exact public web origin including scheme and port. Forward WebSocket upgrades for /sync.
 
-## Protocol v1
-
-1. POST a Loro snapshot with Content-Type application/octet-stream to /rooms. The meta map must contain version 1. The 201 response contains a room edit key.
-2. Connect to /sync and send the key as the first text message within five seconds. The first server message is a binary snapshot.
-3. Merge the snapshot and send any missing local changes. Send subsequent local updates as binary messages. The server persists each change before acknowledging with the text "saved" and relaying it to the other peers.
-4. Reconnect using the same handshake. Maximum update and snapshot size is 16 MiB. The SDK implements this protocol in connect().
-
 ## Deployment boundary
 
 Use this alpha with a small trusted group. The room key grants write access. Request origin checks are browser safeguards. The service has no user accounts, per-user roles, quotas, edit key rotation, automatic expiry or end-to-end encryption. Rooms and their edit history persist until the operator removes the data. Treat the database and backups as sensitive.
 
 Keep the default loopback binding for local use. Protect a shared installation with TLS, authentication, rate limiting and storage limits at the reverse proxy. Avoid exposing an anonymous instance on the public internet. Back up the database with SQLite backup tools or stop the service before copying the whole data directory. Run one writer per data directory.
 
-## License
+## Protocol v1
 
-MIT. This service uses ws and loro-crdt under their respective licenses.
+| Route | Purpose |
+| --- | --- |
+| GET /health | Process readiness |
+| POST /rooms | Create a new room from a binary checkpoint |
+| WebSocket /sync | Synchronize editors and deliver read-only projections |
+| POST /views | Enable or revoke a review link |
+| POST /versions | Save, list or retrieve room checkpoints |
+
+
+1. POST a Loro snapshot with Content-Type application/octet-stream to /rooms. The meta map must contain version 1. The 201 response contains a room edit key.
+2. Connect to /sync and send the key as the first text message within five seconds. The first server message is a binary snapshot.
+3. Merge the snapshot and send any missing local changes. Send subsequent local updates as binary messages. The server persists each change before acknowledging with the text "saved" and relaying it to the other peers.
+4. Reconnect using the same handshake. Maximum update and snapshot size is 16 MiB. The SDK implements this protocol in connect().
+
+### Revocable review links
+
+POST JSON to /views with the room edit key in the room field and action set to enable or revoke. Enabling returns a separate view token. It remains stable until revocation. Forward /views through the same trusted proxy as /rooms. Send view: followed by the token as the first text frame on /sync. Viewers receive the current filtered graph, then a new graph after each committed change. Binary edits and other client messages are rejected on this channel. Revocation closes active viewers and invalidates the token. All editors can manage the room's shared view link.
+
+Treat review links as sensitive. Visible objects, their source images, all page names and visible text are sent to viewers. Cropped pixels are still present in the original image. Hidden layers, comments, extension props and operation history are excluded. Recipients can save received data. Revocation prevents future updates and cannot erase copies. Full graph delivery favors small trusted review groups.
+
+### Room version history
+
+Forward POST /versions under the same access controls as /rooms. Send the room edit key and an action in a JSON body. The list action returns name, time, revision and id for each saved version. The save action takes a name up to 100 characters and captures the current committed graph. The read action takes a version id and returns a graph from that room. These immutable records include hidden layers and comments, and exclude collaboration history. All room editors can read them. Review links have no access. Each version stores a complete graph in the same SQLite database. Include it in volume backups and budget disk space accordingly.
+
+## Optional guest cursors
+
+After receiving the first binary snapshot, send the text frame `cursors` to opt in. Send JSON objects with page, x and y in board units at most 20 times per second. Send JSON null to hide the pointer. The service forwards an ephemeral connection id and cursor only to subscribed peers in the same room. Clients filter by page. Cursor messages have a 512-byte limit and never cause a snapshot write or a saved acknowledgement. The server also clears the cursor on disconnect. Older clients can keep using binary edits alone.
+
+An editor may opt in to attach a view rectangle to cursor updates. The service retains only the latest active broadcast in memory for newly connected editors in the same room. The quiet flag suppresses a pointer when the editor is only sharing a viewport. Leaving the room clears the broadcast. No viewport events are delivered to review links.
+
+### Workshop sessions
+
+Editors may subscribe to the transient workshop timer with the text frame timers. Commands start a countdown of up to two hours, pause, resume, add a minute or stop. All subscribed editors in the room receive the current remaining milliseconds and running state. No timer data is written to disk. A restart or the last subscriber leaving clears it.
+
+Room voting uses a transient round per room. The round snapshots 2–200 visible sticky notes and allows 1–20 choices per session. Editors can change their own choices while the round is active. Totals appear after the round closes. The service keeps picks in memory keyed by client-supplied participant IDs. These IDs do not authenticate people. Any editor can finish or clear a round. Use only for informal workshops. Restarting or disconnecting every participant clears the voting state.
 
 ## Structured persistence
 
@@ -46,23 +79,25 @@ The storage module exposes read(room) for a validated document and revision. Old
 
 Treat all tables as private. Room IDs are edit capabilities. The service deliberately exposes no anonymous board listing or global query endpoint.
 
-Table cells may arrive as a nested Loro map or as part of an older atomic table. Both project to identical plain cell dictionaries in the board graph and SQLite. Keep collaborators on the same editor version. Legacy checkpoints retain their original synchronization granularity.
+### Relationships and deletion
 
-## Optional guest cursors
-
-After receiving the first binary snapshot, send the text frame `cursors` to opt in. Send JSON objects with page, x and y in board units at most 20 times per second. Send JSON null to hide the pointer. The service forwards an ephemeral connection id and cursor only to subscribed peers in the same room. Clients filter by page. Cursor messages have a 512-byte limit and never cause a snapshot write or a saved acknowledgement. The server also clears the cursor on disconnect. Older clients can keep using binary edits alone.
+When a new edge races deletion of its target, the shared projection checks the target's deletion history. It omits dangling wires and replies from current rows and retains the CRDT checkpoint for undo. Unknown references still fail validation. Before updating, back up the volume and upgrade editors and server together.
 
 Comment records and replyTo edges require a compatible editor and server starting with alpha.9. Upgrade both before creating comments. Replies must point to a thread root on the same page. Room members can read and edit all discussions. No identity claims are made.
 
-Starting with alpha.12 the shared contract reads inline text attributes from Loro and projects them into normalized UTF-16 ranges for SQLite. Upgrade both editor and service before using formatting. Previous boards without formatting remain readable.
-
 The alpha.13 contract supports independent wire entities. Each has from and to relationship rows targeting distinct visible object types on one page. Multiple wires can share either endpoint. Their routing and labels are entity properties. Existing prototype links remain supported.
 
-### Revocable review links
+Topic entities use same-page branchOf relations. Cycles and excessive nesting are rejected. Collapsed branches stay in editable rooms and are excluded from review payloads.
 
-POST JSON to /views with the room edit key in the room field and action set to enable or revoke. Enabling returns a separate view token. It remains stable until revocation. Forward /views through the same trusted proxy as /rooms. Send view: followed by the token as the first text frame on /sync. Viewers receive the current filtered graph, then a new graph after each committed change. Binary edits and other client messages are rejected on this channel. Revocation closes active viewers and invalidates the token. All editors can manage the room's shared view link.
+Library instances can reference a main component on another page. The current projection resolves inherited appearance and text at read time while preserving per-instance overrides. The Loro checkpoint retains independent override flags. Upgrade clients and server together before editing instances.
 
-Treat review links as sensitive. Visible objects, their source images, all page names and visible text are sent to viewers. Cropped pixels are still present in the original image. Hidden layers, comments, extension props and operation history are excluded. Recipients can save received data. Revocation prevents future updates and cannot erase copies. Full graph delivery favors small trusted review groups.
+Nested frames use same-page parent relations. The shared validator checks for cycles and a maximum of 32 ancestors. A hidden subtree is filtered recursively from viewer payloads regardless of record order.
+
+### Properties and geometry
+
+Table cells may arrive as a nested Loro map or as part of an older atomic table. Both project to identical plain cell dictionaries in the board graph and SQLite. Keep collaborators on the same editor version. Legacy checkpoints retain their original synchronization granularity.
+
+Starting with alpha.12 the shared contract reads inline text attributes from Loro and projects them into normalized UTF-16 ranges for SQLite. Upgrade both editor and service before using formatting. Previous boards without formatting remain readable.
 
 Frame alignment and distribution are validated and stored with the frame. Children retain their original geometry. Their rendered positions are computed locally by the SDK.
 
@@ -72,30 +107,16 @@ An optional layer name is stored independently of object text and must be at mos
 
 Path points accept either a pair of coordinates or six numbers including two relative cubic controls. The server validates dimensions, closure and interior color before writing.
 
-When a new edge races deletion of its target, the shared projection checks the target's deletion history. It omits dangling wires and replies from current rows and retains the CRDT checkpoint for undo. Unknown references still fail validation. Before updating, back up the volume and upgrade editors and server together.
-
 Imported vectors persist as native shapes. Filled contours may have an optional boolean noStroke property. No SVG markup is required for persistence.
 
 Widget property maps are projected to plain string dictionaries in SQLite. The service does not execute widget code, and review links omit custom properties and component identifiers.
 
 Two-stop fills store a type, angle in degrees and second color alongside the base fill. The projection rejects unknown types, non-hex colors and out-of-range angles.
 
-Library instances can reference a main component on another page. The current projection resolves inherited appearance and text at read time while preserving per-instance overrides. The Loro checkpoint retains independent override flags. Upgrade clients and server together before editing instances.
-
-Nested frames use same-page parent relations. The shared validator checks for cycles and a maximum of 32 ancestors. A hidden subtree is filtered recursively from viewer payloads regardless of record order.
-
-An editor may opt in to attach a view rectangle to cursor updates. The service retains only the latest active broadcast in memory for newly connected editors in the same room. The quiet flag suppresses a pointer when the editor is only sharing a viewport. Leaving the room clears the broadcast. No viewport events are delivered to review links.
-
-### Room version history
-
-Forward POST /versions under the same access controls as /rooms. Send the room edit key and an action in a JSON body. The list action returns name, time, revision and id for each saved version. The save action takes a name up to 100 characters and captures the current committed graph. The read action takes a version id and returns a graph from that room. These immutable records include hidden layers and comments, and exclude collaboration history. All room editors can read them. Review links have no access. Each version stores a complete graph in the same SQLite database. Include it in volume backups and budget disk space accordingly.
-
 A crop may carry the source aspect ratio. Legacy crop records keep their original interpretation. The checkpoint and graph retain original image pixels.
 
 Compound geometry uses normalized closed contours. The projection checks finite pairs, closure, nesting structure and a total per-object limit of 50,000 points.
 
-Editors may subscribe to the transient workshop timer with the text frame timers. Commands start a countdown of up to two hours, pause, resume, add a minute or stop. All subscribed editors in the room receive the current remaining milliseconds and running state. No timer data is written to disk. A restart or the last subscriber leaving clears it.
+## License
 
-Room voting uses a transient round per room. The round snapshots 2–200 visible sticky notes and allows 1–20 choices per session. Editors can change their own choices while the round is active. Totals appear after the round closes. The service keeps picks in memory keyed by client-supplied participant IDs. These IDs do not authenticate people. Any editor can finish or clear a round. Use only for informal workshops. Restarting or disconnecting every participant clears the voting state.
-
-Topic entities use same-page branchOf relations. Cycles and excessive nesting are rejected. Collapsed branches stay in editable rooms and are excluded from review payloads.
+MIT. This service uses ws and loro-crdt under their respective licenses.
