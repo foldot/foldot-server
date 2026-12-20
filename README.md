@@ -71,3 +71,5 @@ Parametric shape definitions are stored as typed properties. Polygon and star co
 An optional layer name is stored independently of object text and must be at most 160 characters.
 
 Path points accept either a pair of coordinates or six numbers including two relative cubic controls. The server validates dimensions, closure and interior color before writing.
+
+When a new edge races deletion of its target, the shared projection checks the target's deletion history. It omits dangling wires and replies from current rows and retains the CRDT checkpoint for undo. Unknown references still fail validation. Before updating, back up the volume and upgrade editors and server together.

@@ -232,3 +232,28 @@ test('both simple and cubic path vertices persist with validated dimensions', ()
   assert.throws(() => repo.write('path', snapshot(d), d));
   db.close();
 });
+test('concurrent deletion and late wire creation preserve history without a broken SQL edge', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    a = fixture();
+  const b = new LoroDoc();
+  b.import(snapshot(a));
+  a.getMap('shapes').delete('button');
+  const edge = b.getMap('shapes').setContainer('newWire', new LoroMap());
+  for (const [key, value] of Object.entries({
+    ...b.getMap('shapes').get('frame').toJSON(),
+    kind: 'wire',
+    from: 'frame',
+    to: 'button',
+  }))
+    edge.set(key, value);
+  a.import(snapshot(b));
+  repo.write('race', snapshot(a), a, true);
+  assert.equal(repo.read('race').data.shapes.length, 1);
+  const restored = new LoroDoc();
+  restored.import(repo.load('race'));
+  assert.ok(restored.getMap('shapes').get('newWire'));
+  assert.deepEqual(toGraph(project(restored)), toGraph(repo.read('race').data));
+  assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
+  db.close();
+});
