@@ -291,3 +291,16 @@ test('widget fields survive SQL projection but are excluded from review data', (
   assert.equal(viewPayload(data).includes('Local details'), false);
   db.close();
 });
+test('gradient metadata round trips and disallows unknown paint sources', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    d = fixture();
+  const frame = d.getMap('shapes').get('frame');
+  const gradient = { type: 'linear', color: '#aa7799', angle: 30 };
+  frame.set('gradient', gradient);
+  repo.write('paint', snapshot(d), d, true);
+  assert.deepEqual(repo.read('paint').data.shapes.find((s) => s.id === 'frame').gradient, gradient);
+  frame.set('gradient', { ...gradient, color: 'unknown' });
+  assert.throws(() => repo.write('paint', snapshot(d), d));
+  db.close();
+});

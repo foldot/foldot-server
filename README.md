@@ -77,3 +77,5 @@ When a new edge races deletion of its target, the shared projection checks the t
 Imported vectors persist as native shapes. Filled contours may have an optional boolean noStroke property. No SVG markup is required for persistence.
 
 Widget property maps are projected to plain string dictionaries in SQLite. The service does not execute widget code, and review links omit custom properties and component identifiers.
+
+Two-stop fills store a type, angle in degrees and second color alongside the base fill. The projection rejects unknown types, non-hex colors and out-of-range angles.
