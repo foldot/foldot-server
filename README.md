@@ -37,3 +37,11 @@ Keep the default loopback binding for local use. Protect a shared installation w
 ## License
 
 MIT. This service uses ws and loro-crdt under their respective licenses.
+
+## Structured persistence
+
+The pinned SDK is a build-only dependency. The server compiles its environment-neutral contract and runs without React. Rooms keep the Loro checkpoint for offline sync and personal history. SQLite also stores a board revision, typed entities and outgoing and incoming relationships under the same room ID. The write transaction includes the checkpoint and all affected rows. A rejected transaction broadcasts nothing.
+
+The storage module exposes read(room) for a validated document and revision. Old rooms are projected on first access with their existing checkpoint intact. For a database upgrade, back up the whole data directory first. Use one server process per volume. Do not edit SQL rows directly or mix server versions. The checkpoint and normalized rows must advance together.
+
+Treat all tables as private. Room IDs are edit capabilities. The service deliberately exposes no anonymous board listing or global query endpoint.

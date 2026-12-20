@@ -1,3 +1,4 @@
+import { storage } from './store.js';
 import { createServer, type IncomingMessage } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -10,12 +11,7 @@ const newKey = () => randomBytes(24).toString('hex');
 // Every document has one edit capability. Keep it out of URLs and access logs.
 export function createService(file: string, origin?: string) {
   const db = new DatabaseSync(file);
-  db.exec(
-    'PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY, body BLOB NOT NULL)',
-  );
-  const insert = db.prepare('INSERT INTO rooms (id,body) VALUES (?,?)');
-  const get = db.prepare('SELECT body FROM rooms WHERE id=?');
-  const save = db.prepare('UPDATE rooms SET body=? WHERE id=?');
+  const store = storage(db);
   const clients = new Map<WebSocket, string>();
   const allowed = (req: IncomingMessage) =>
     !req.headers.origin ||
@@ -49,7 +45,7 @@ export function createService(file: string, origin?: string) {
         const body = doc.export({ mode: 'snapshot' });
         if (body.byteLength > limit) return res.writeHead(413).end();
         const room = newKey();
-        insert.run(room, body);
+        store.write(room, body, doc, true);
         res.writeHead(201, { 'Content-Type': 'application/json' }).end(JSON.stringify({ room }));
       } catch {
         res.writeHead(400).end();
@@ -75,22 +71,27 @@ export function createService(file: string, origin?: string) {
       const room = clients.get(ws);
       if (!room) {
         const id = data.toString();
-        const row = !binary && /^[a-f0-9]{48}$/.test(id) && get.get(id);
+        let row;
+        try {
+          row = !binary && /^[a-f0-9]{48}$/.test(id) && store.load(id);
+        } catch {
+          return ws.close(1011);
+        }
         if (!row) return ws.close(1008);
         clearTimeout(timeout);
         clients.set(ws, id);
-        return ws.send(row.body as Uint8Array);
+        return ws.send(row);
       }
       if (!binary) return ws.close(1003);
       const doc = new LoroDoc();
       try {
-        doc.import(get.get(room)!.body as Uint8Array);
+        doc.import(store.load(room)!);
         const changes = doc.import(data);
         if (changes.pending?.size || doc.getMap('meta').get('version') !== 1) return ws.close(1008);
         if (changes.success.size) {
           const body = doc.export({ mode: 'snapshot' });
           if (body.length > limit) return ws.close(1009);
-          save.run(body, room);
+          store.write(room, body, doc);
           for (const [client, key] of clients)
             if (client !== ws && key === room && client.readyState === WebSocket.OPEN) {
               if (client.bufferedAmount > limit) client.terminate();

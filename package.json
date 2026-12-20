@@ -1,6 +1,6 @@
 {
   "name": "pinraft-server",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.3",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -8,7 +8,7 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc --target es2023 --module esnext --moduleResolution bundler --strict --skipLibCheck --declaration --outDir dist/shared node_modules/@pinraft/react/src/contract.ts && tsc",
     "start": "node dist/main.js",
     "test": "npm run build && node --test test/*.test.mjs"
   },
@@ -17,6 +17,7 @@
     "ws": "8.23.4"
   },
   "devDependencies": {
+    "@pinraft/react": "https://codeload.github.com/pinraft/pinraft-sdk/tar.gz/49fe32e515f0519d32c0d047a6ab2341b595cdb1",
     "@types/node": "22.20.8",
     "@types/ws": "8.18.2",
     "typescript": "5.9.3"
