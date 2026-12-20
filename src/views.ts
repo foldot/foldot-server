@@ -16,10 +16,11 @@ export function viewPayload(data: DocumentData) {
       to: s.to && hidden.has(s.to) ? undefined : s.to,
       instanceOf: undefined,
       overrides: undefined,
+      style: undefined,
       props: undefined,
       component: undefined,
     }));
-  return JSON.stringify(toGraph({ ...data, shapes }));
+  return JSON.stringify(toGraph({ ...data, styles: undefined, shapes }));
 }
 export function viewLinks(db: DatabaseSync) {
   db.exec(

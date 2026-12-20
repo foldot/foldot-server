@@ -128,3 +128,5 @@ After building, run `node bench/roundtrip.mjs 10000 --disk` to create a temporar
 The writer keeps at most eight active committed documents with a combined snapshot byte budget of 32 MiB. Runtime memory can exceed the serialized size. Closing the last editor evicts its room. Rejected updates discard the speculative replica. For a small geometry-only update, the writer validates changed rows and commits them with the checkpoint and revision. Structural changes use full projection. Keep one process per database.
 
 Child constraints are stored alongside geometry. Clients commit the frame resize and affected child positions together. SQLite updates all compatible geometry rows and the room revision in one transaction.
+
+Named color definitions live in style entities. A linked shape stores its style relation and the currently projected paint. The server omits palette definitions and style identifiers from review payloads.

@@ -487,3 +487,18 @@ test('constraint metadata survives incremental frame and child geometry commits'
   assert.throws(() => repo.write('anchored', snapshot(d), d));
   db.close();
 });
+test('color entities have one definition, linked projections and no private palette in reviews', () => {
+  const d = fixture(),
+    db = new DatabaseSync(':memory:'),
+    repo = storage(db);
+  d.getMap('styles').set('ocean', { name: 'Private palette', fill: '#117799' });
+  d.getMap('shapes').get('button').set('style', 'ocean');
+  repo.write('colors', snapshot(d), d, true);
+  const doc = repo.read('colors').data;
+  assert.equal(doc.styles[0].name, 'Private palette');
+  assert.equal(doc.shapes.find((s) => s.id === 'button').fill, '#117799');
+  assert.equal(db.prepare("SELECT count(*) AS n FROM relations WHERE kind='style'").get().n, 1);
+  assert.ok(!viewPayload(doc).includes('Private palette'));
+  assert.ok(viewPayload(doc).includes('#117799'));
+  db.close();
+});
