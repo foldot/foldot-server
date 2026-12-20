@@ -118,3 +118,20 @@ test('discussion relations are queryable and invalid parents fail atomically', (
   assert.equal(repo.read('thread').data.shapes.find((s) => s.id === 'reply').replyTo, 'question');
   db.close();
 });
+test('Loro inline formatting projects to graph ranges and survives SQL round trips', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    d = fixture();
+  d.configTextStyle({ italic: { expand: 'after' } });
+  const s = d.getMap('shapes').get('button');
+  s.delete('text');
+  const text = s.ensureMergeableText('text');
+  text.update('A🌱中文');
+  text.mark({ start: 1, end: 4 }, 'italic', true);
+  s.set('rich', true);
+  repo.write('marks', snapshot(d), d, true);
+  const saved = repo.read('marks').data.shapes.find((s) => s.id === 'button');
+  assert.deepEqual(saved.marks, [{ start: 1, end: 4, format: 'italic' }]);
+  assert.equal(saved.text, 'A🌱中文');
+  db.close();
+});
