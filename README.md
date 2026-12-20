@@ -45,3 +45,5 @@ The pinned SDK is a build-only dependency. The server compiles its environment-n
 The storage module exposes read(room) for a validated document and revision. Old rooms are projected on first access with their existing checkpoint intact. For a database upgrade, back up the whole data directory first. Use one server process per volume. Do not edit SQL rows directly or mix server versions. The checkpoint and normalized rows must advance together.
 
 Treat all tables as private. Room IDs are edit capabilities. The service deliberately exposes no anonymous board listing or global query endpoint.
+
+Table cells may arrive as a nested Loro map or as part of an older atomic table. Both project to identical plain cell dictionaries in the board graph and SQLite. Keep collaborators on the same editor version. Legacy checkpoints retain their original synchronization granularity.

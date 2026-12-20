@@ -73,3 +73,26 @@ test('invalid edges fail closed and room keys isolate equal object IDs', () => {
   assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
   db.close();
 });
+test('cell maps and atomic tables project identically through SQL and checkpoints', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db);
+  for (const nested of [false, true]) {
+    const d = fixture(),
+      table = d.getMap('shapes').get('button');
+    table.set('kind', 'table');
+    const values = { columns: [{ id: 'a', title: '' }], rowCount: 1, cells: { '0:a': '中文\nrow' } };
+    if (nested) {
+      const fields = table.ensureMergeableMap('table');
+      fields.set('columns', values.columns);
+      fields.set('rowCount', 1);
+      fields.ensureMergeableMap('cells').set('0:a', values.cells['0:a']);
+    } else table.set('table', values);
+    const id = 'grid' + Number(nested);
+    repo.write(id, snapshot(d), d, true);
+    const restored = new LoroDoc();
+    restored.import(repo.load(id));
+    assert.deepEqual(toGraph(project(restored)), toGraph(repo.read(id).data));
+    assert.deepEqual(repo.read(id).data.shapes.find((s) => s.kind === 'table').table, values);
+  }
+  db.close();
+});
