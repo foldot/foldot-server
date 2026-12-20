@@ -171,3 +171,17 @@ test('review projections exclude hidden frames, descendants and discussions', ()
   assert.equal(view.entities.filter((e) => e.id.startsWith('shape:')).length, 0);
   assert.deepEqual(view.relations, []);
 });
+test('frame layout properties persist and invalid distribution is rejected', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    d = fixture();
+  const frame = d.getMap('shapes').get('frame');
+  frame.set('layout', 'vertical');
+  frame.set('distribute', 'between');
+  frame.set('crossAlign', 'stretch');
+  repo.write('layout', snapshot(d), d, true);
+  assert.equal(repo.read('layout').data.shapes.find((s) => s.id === 'frame').crossAlign, 'stretch');
+  frame.set('distribute', 'bad');
+  assert.throws(() => repo.write('layout', snapshot(d), d));
+  db.close();
+});
