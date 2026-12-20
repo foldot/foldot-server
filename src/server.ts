@@ -1,3 +1,4 @@
+import { voting } from './votes.js';
 import { timers } from './timers.js';
 import { roomVersions } from './versions.js';
 import { viewLinks, viewPayload } from './views.js';
@@ -36,6 +37,7 @@ export function createService(file: string, origin?: string) {
   };
   const clients = new Map<WebSocket, string>();
   const clocks = timers();
+  const votes = voting((room) => store.read(room)?.data);
   type Broadcast = { x: number; y: number; width: number; height: number };
   type Pointer = { page: string; x: number; y: number; view?: Broadcast; quiet?: boolean };
   const cursors = new Map<WebSocket, { id: string; last: number; current?: Pointer }>();
@@ -161,7 +163,10 @@ export function createService(file: string, origin?: string) {
       }
       viewers.delete(ws);
       const room = clients.get(ws);
-      if (room) clocks.leave(room, ws);
+      if (room) {
+        clocks.leave(room, ws);
+        votes.leave(room, ws);
+      }
       clients.delete(ws);
     });
     ws.on('message', (data: Buffer, binary) => {
@@ -196,6 +201,18 @@ export function createService(file: string, origin?: string) {
       if (!binary) {
         if (data.length > 512) return ws.close(1009);
         const text = data.toString();
+        if (text.startsWith('votes:')) {
+          votes.join(room, ws, text.slice(6));
+          return;
+        }
+        if (text.startsWith('{"ballot":')) {
+          try {
+            votes.act(room, ws, JSON.parse(text).ballot);
+          } catch {
+            ws.close(1007);
+          }
+          return;
+        }
         if (text === 'timers') {
           clocks.join(room, ws);
           return;

@@ -95,3 +95,5 @@ A crop may carry the source aspect ratio. Legacy crop records keep their origina
 Compound geometry uses normalized closed contours. The projection checks finite pairs, closure, nesting structure and a total per-object limit of 50,000 points.
 
 Editors may subscribe to the transient workshop timer with the text frame timers. Commands start a countdown of up to two hours, pause, resume, add a minute or stop. All subscribed editors in the room receive the current remaining milliseconds and running state. No timer data is written to disk. A restart or the last subscriber leaving clears it.
+
+Room voting uses a transient round per room. The round snapshots 2–200 visible sticky notes and allows 1–20 choices per session. Editors can change their own choices while the round is active. Totals appear after the round closes. The service keeps picks in memory keyed by client-supplied participant IDs. These IDs do not authenticate people. Any editor can finish or clear a round. Use only for informal workshops. Restarting or disconnecting every participant clears the voting state.

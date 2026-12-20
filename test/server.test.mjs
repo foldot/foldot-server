@@ -275,3 +275,49 @@ test('shared timers are room scoped, transient and replay remaining time', async
   const { doc } = await connect(app, room);
   assert.deepEqual(doc.toJSON(), seed().toJSON());
 });
+test('voting is ephemeral, isolated and excludes hidden notes and live totals', async (t) => {
+  const app = await listen();
+  t.after(app.close);
+  const d = seed();
+  for (const id of ['a', 'b', 'hidden']) {
+    const row = d.getMap('shapes').ensureMergeableMap(id);
+    for (const [key, value] of Object.entries({
+      kind: 'note',
+      text: id,
+      z: 1,
+      ink: '#181818',
+      fill: '#ffffff',
+      size: 20,
+      hidden: id === 'hidden',
+      geometry: { x: 1, y: 2, width: 40, height: 40, angle: 0 },
+    }))
+      row.set(key, value);
+  }
+  const room = async () => (await (await create(app, d.export({ mode: 'snapshot' }))).json()).room;
+  const key = await room(),
+    other = await room();
+  const a = (await connect(app, key)).client,
+    b = (await connect(app, other)).client;
+  const read = (ws) =>
+    once(ws, 'message', { signal: AbortSignal.timeout(3500) }).then(
+      ([msg]) => JSON.parse(msg.toString()).ballot,
+    );
+  async function send(ws, action) {
+    const next = read(ws);
+    ws.send(typeof action === 'string' ? action : JSON.stringify({ ballot: action }));
+    return next;
+  }
+  const join = 'votes:12345678-1234-1234-1234-123456789abc';
+  assert.equal(await send(a, join), null);
+  const round = await send(a, { action: 'start', page: 'first', limit: 1 });
+  assert.equal(round.options.length, 2);
+  assert.equal(await send(b, join), null);
+  const choose = (item) => send(a, { action: 'choose', item, id: round.id });
+  assert.deepEqual((await choose('a')).mine, ['a']);
+  const state = await choose('b');
+  assert.deepEqual(state.mine, ['a']);
+  assert.ok(state.options.every((v) => v.count === undefined));
+  const result = await send(a, { action: 'finish', id: round.id });
+  assert.equal(result.options.find((v) => v.id === 'a').count, 1);
+  assert.deepEqual((await connect(app, key)).doc.toJSON(), d.toJSON());
+});
