@@ -135,3 +135,29 @@ test('Loro inline formatting projects to graph ranges and survives SQL round tri
   assert.equal(saved.text, 'A🌱中文');
   db.close();
 });
+test('branching wires are independent graph entities in the same room', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    d = fixture();
+  const rows = d.getMap('shapes');
+  for (const id of ['a', 'b']) {
+    const target = rows.setContainer('target' + id, new LoroMap());
+    for (const [k, v] of Object.entries({ ...rows.get('frame').toJSON(), kind: 'note' })) target.set(k, v);
+    const edge = rows.setContainer('wire' + id, new LoroMap());
+    for (const [k, v] of Object.entries({
+      ...rows.get('frame').toJSON(),
+      kind: 'wire',
+      from: 'frame',
+      to: 'target' + id,
+      routing: 'elbow',
+    }))
+      edge.set(k, v);
+  }
+  repo.write('diagram', snapshot(d), d, true);
+  assert.equal(
+    db.prepare("select count(*) as n from relations where kind='from' and target='shape:frame'").get().n,
+    2,
+  );
+  assert.equal(repo.read('diagram').data.shapes.filter((s) => s.kind === 'wire').length, 2);
+  db.close();
+});

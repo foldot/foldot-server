@@ -55,3 +55,5 @@ After receiving the first binary snapshot, send the text frame `cursors` to opt 
 Comment records and replyTo edges require a compatible editor and server starting with alpha.9. Upgrade both before creating comments. Replies must point to a thread root on the same page. Room members can read and edit all discussions. No identity claims are made.
 
 Starting with alpha.12 the shared contract reads inline text attributes from Loro and projects them into normalized UTF-16 ranges for SQLite. Upgrade both editor and service before using formatting. Previous boards without formatting remain readable.
+
+The alpha.13 contract supports independent wire entities. Each has from and to relationship rows targeting distinct visible object types on one page. Multiple wires can share either endpoint. Their routing and labels are entity properties. Existing prototype links remain supported.
