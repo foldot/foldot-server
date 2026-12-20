@@ -1,0 +1,39 @@
+# Pinraft Server
+
+A small, single-process collaboration service for the [Pinraft canvas](https://github.com/pinraft/pinraft) and [React SDK](https://github.com/pinraft/pinraft-sdk). WebSocket clients exchange Loro updates. SQLite holds the latest durable snapshot of each room.
+
+## Run
+
+Use Node.js 22.18+ or 24. The built-in SQLite module may emit an experimental warning.
+
+~~~sh
+npm ci
+npm test
+npm start
+~~~
+
+Or use Docker with a persistent volume.
+
+~~~sh
+docker build -t pinraft-server .
+docker run --rm -p 127.0.0.1:8787:8787 -v pinraft-data:/app/data pinraft-server
+~~~
+
+GET /health returns `ok`. The default bind address outside Docker is 127.0.0.1. HOST, PORT, DATA_DIR and ORIGIN override the defaults. The default data directory is ./data. Use the same origin for the web app and API. If a reverse proxy rewrites Host, set ORIGIN to the exact public web origin including scheme and port. Forward WebSocket upgrades for /sync.
+
+## Protocol v1
+
+1. POST a Loro snapshot with Content-Type application/octet-stream to /rooms. The meta map must contain version 1. The 201 response contains a room edit key.
+2. Connect to /sync and send the key as the first text message within five seconds. The first server message is a binary snapshot.
+3. Merge the snapshot and send any missing local changes. Send subsequent local updates as binary messages. The server persists each change before acknowledging with the text "saved" and relaying it to the other peers.
+4. Reconnect using the same handshake. Maximum update and snapshot size is 16 MiB. The SDK implements this protocol in connect().
+
+## Deployment boundary
+
+Use this alpha with a small trusted group. The room key grants write access. Request origin checks are browser safeguards. The service has no user accounts, read-only roles, quotas, key rotation, automatic expiry or end-to-end encryption. Rooms and their edit history persist until the operator removes the data. Treat the database and backups as sensitive.
+
+Keep the default loopback binding for local use. Protect a shared installation with TLS, authentication, rate limiting and storage limits at the reverse proxy. Avoid exposing an anonymous instance on the public internet. Back up the database with SQLite backup tools or stop the service before copying the whole data directory. Run one writer per data directory.
+
+## License
+
+MIT. This service uses ws and loro-crdt under their respective licenses.
