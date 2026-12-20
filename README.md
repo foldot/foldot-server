@@ -81,3 +81,5 @@ Widget property maps are projected to plain string dictionaries in SQLite. The s
 Two-stop fills store a type, angle in degrees and second color alongside the base fill. The projection rejects unknown types, non-hex colors and out-of-range angles.
 
 Library instances can reference a main component on another page. The current projection resolves inherited appearance and text at read time while preserving per-instance overrides. The Loro checkpoint retains independent override flags. Upgrade clients and server together before editing instances.
+
+Nested frames use same-page parent relations. The shared validator checks for cycles and a maximum of 32 ancestors. A hidden subtree is filtered recursively from viewer payloads regardless of record order.

@@ -326,3 +326,16 @@ test('component library entries remain addressable across pages', () => {
   assert.equal(data.shapes.find((s) => s.id === 'copy').instanceOf, 'button');
   db.close();
 });
+test('a hidden parent suppresses all descendants in the review projection regardless of storage order', () => {
+  const data = project(fixture());
+  const f = data.shapes.find((s) => s.id === 'frame');
+  const child = data.shapes.find((s) => s.id === 'button');
+  const inner = { ...f, id: 'inner', parent: f.id };
+  const nested = { ...f, id: 'nested', parent: inner.id };
+  child.parent = 'nested';
+  f.hidden = true;
+  data.shapes = [child, nested, inner, f];
+  assert.equal(JSON.parse(viewPayload(data)).entities.filter((e) => e.id.startsWith('shape:')).length, 0);
+  f.parent = 'nested';
+  assert.throws(() => toGraph(data), /cycle/);
+});

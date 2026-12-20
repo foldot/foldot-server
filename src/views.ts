@@ -1,11 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
-import { toGraph, type DocumentData } from '../dist/shared/contract.js';
+import { descendants, toGraph, type DocumentData } from '../dist/shared/contract.js';
 
 // The viewer receives a current-state projection, never a collaboration checkpoint.
 export function viewPayload(data: DocumentData) {
-  const hidden = new Set(data.shapes.filter((s) => s.hidden || s.kind === 'comment').map((s) => s.id));
-  for (const s of data.shapes) if (s.parent && hidden.has(s.parent)) hidden.add(s.id);
+  const hidden = descendants(
+    data.shapes,
+    data.shapes.filter((s) => s.hidden || s.kind === 'comment').map((s) => s.id),
+  );
   const shapes = data.shapes
     .filter((s) => !hidden.has(s.id) && !(s.kind === 'wire' && (hidden.has(s.from!) || hidden.has(s.to!))))
     .map((s) => ({
