@@ -79,3 +79,5 @@ Imported vectors persist as native shapes. Filled contours may have an optional 
 Widget property maps are projected to plain string dictionaries in SQLite. The service does not execute widget code, and review links omit custom properties and component identifiers.
 
 Two-stop fills store a type, angle in degrees and second color alongside the base fill. The projection rejects unknown types, non-hex colors and out-of-range angles.
+
+Library instances can reference a main component on another page. The current projection resolves inherited appearance and text at read time while preserving per-instance overrides. The Loro checkpoint retains independent override flags. Upgrade clients and server together before editing instances.

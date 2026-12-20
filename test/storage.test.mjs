@@ -304,3 +304,25 @@ test('gradient metadata round trips and disallows unknown paint sources', () => 
   assert.throws(() => repo.write('paint', snapshot(d), d));
   db.close();
 });
+test('component library entries remain addressable across pages', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    d = fixture();
+  d.getMap('pages').set('first', { name: 'One', position: 0 });
+  d.getMap('pages').set('second', { name: 'Two', position: 1 });
+  const shapes = d.getMap('shapes');
+  const item = shapes.setContainer('copy', new LoroMap());
+  for (const [k, v] of Object.entries({
+    ...shapes.get('frame').toJSON(),
+    kind: 'button',
+    instanceOf: 'button',
+    page: 'second',
+  }))
+    item.set(k, v);
+  shapes.get('button').set('library', true);
+  repo.write('kit', snapshot(d), d, true);
+  const data = repo.read('kit').data;
+  assert.equal(data.shapes.find((s) => s.library).id, 'button');
+  assert.equal(data.shapes.find((s) => s.id === 'copy').instanceOf, 'button');
+  db.close();
+});
