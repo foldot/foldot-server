@@ -466,3 +466,24 @@ test('incremental SQL projection agrees with full projection across mixed peer u
   }
   db.close();
 });
+test('constraint metadata survives incremental frame and child geometry commits', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    d = fixture();
+  const child = d.getMap('shapes').get('button'),
+    frame = d.getMap('shapes').get('frame');
+  child.set('horizontal', 'end');
+  child.set('vertical', 'stretch');
+  repo.write('anchored', snapshot(d), d, true);
+  const previous = d.frontiers();
+  frame.set('geometry', { x: 0, y: 0, width: 600, height: 500, angle: 0 });
+  child.set('geometry', { x: 300, y: 200, width: 150, height: 70, angle: 0 });
+  repo.write('anchored', snapshot(d), d, false, previous);
+  const saved = repo.read('anchored').data.shapes.find((s) => s.id === 'button');
+  assert.equal(saved.horizontal, 'end');
+  assert.equal(saved.vertical, 'stretch');
+  assert.equal(saved.x, 300);
+  child.set('vertical', 'unknown');
+  assert.throws(() => repo.write('anchored', snapshot(d), d));
+  db.close();
+});
