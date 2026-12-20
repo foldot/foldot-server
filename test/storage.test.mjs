@@ -339,3 +339,20 @@ test('a hidden parent suppresses all descendants in the review projection regard
   f.parent = 'nested';
   assert.throws(() => toGraph(data), /cycle/);
 });
+test('aspect crop metadata survives storage while older normalized crops still load', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    d = fixture();
+  const image = d.getMap('shapes').get('button');
+  image.set('kind', 'image');
+  image.set('source', 'data:image/png;base64,AA==');
+  for (const [id, crop] of [
+    ['old', { x: 0.25, y: 0.25, zoom: 2 }],
+    ['new', { aspect: 2, x: 0.5, y: 0, zoom: 1 }],
+  ]) {
+    image.set('crop', crop);
+    repo.write(id, snapshot(d), d, true);
+    assert.deepEqual(repo.read(id).data.shapes.find((s) => s.kind === 'image').crop, crop);
+  }
+  db.close();
+});
