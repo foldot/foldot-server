@@ -185,3 +185,18 @@ test('frame layout properties persist and invalid distribution is rejected', () 
   assert.throws(() => repo.write('layout', snapshot(d), d));
   db.close();
 });
+test('parametric shapes survive SQL and reject invalid vertex counts', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    d = fixture();
+  const s = d.getMap('shapes').get('button');
+  s.set('kind', 'star');
+  s.set('sides', 7);
+  s.set('innerRadius', 0.35);
+  s.set('dash', 'dotted');
+  repo.write('star', snapshot(d), d, true);
+  assert.equal(repo.read('star').data.shapes.find((v) => v.kind === 'star').sides, 7);
+  s.set('sides', 128);
+  assert.throws(() => repo.write('star', snapshot(d), d));
+  db.close();
+});

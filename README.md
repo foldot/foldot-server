@@ -65,3 +65,5 @@ POST JSON to /views with the room edit key in the room field and action set to e
 Treat review links as sensitive. Visible objects, their source images, all page names and visible text are sent to viewers. Cropped pixels are still present in the original image. Hidden layers, comments, extension props and operation history are excluded. Recipients can save received data. Revocation prevents future updates and cannot erase copies. Full graph delivery favors small trusted review groups.
 
 Frame alignment and distribution are validated and stored with the frame. Children retain their original geometry. Their rendered positions are computed locally by the SDK.
+
+Parametric shape definitions are stored as typed properties. Polygon and star counts, star radius, stroke color and dash pattern are validated before commit.
