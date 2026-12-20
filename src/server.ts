@@ -1,3 +1,4 @@
+import { timers } from './timers.js';
 import { roomVersions } from './versions.js';
 import { viewLinks, viewPayload } from './views.js';
 import { storage } from './store.js';
@@ -34,6 +35,7 @@ export function createService(file: string, origin?: string) {
     }
   };
   const clients = new Map<WebSocket, string>();
+  const clocks = timers();
   type Broadcast = { x: number; y: number; width: number; height: number };
   type Pointer = { page: string; x: number; y: number; view?: Broadcast; quiet?: boolean };
   const cursors = new Map<WebSocket, { id: string; last: number; current?: Pointer }>();
@@ -158,6 +160,8 @@ export function createService(file: string, origin?: string) {
         cursors.delete(ws);
       }
       viewers.delete(ws);
+      const room = clients.get(ws);
+      if (room) clocks.leave(room, ws);
       clients.delete(ws);
     });
     ws.on('message', (data: Buffer, binary) => {
@@ -191,6 +195,19 @@ export function createService(file: string, origin?: string) {
       }
       if (!binary) {
         if (data.length > 512) return ws.close(1009);
+        const text = data.toString();
+        if (text === 'timers') {
+          clocks.join(room, ws);
+          return;
+        }
+        if (text.startsWith('{"timer":')) {
+          try {
+            clocks.command(room, ws, JSON.parse(text).timer);
+          } catch {
+            ws.close(1007);
+          }
+          return;
+        }
         const peer = cursors.get(ws);
         if (!peer) {
           if (data.toString() !== 'cursors') return ws.close(1003);

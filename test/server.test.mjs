@@ -239,3 +239,39 @@ test('shared versions preserve committed state, are room-specific and survive re
   assert.equal(graph.entities[0].properties.title, 'Sprint one');
   assert.equal((await connect(app, room)).doc.getMap('meta').get('title'), 'Two');
 });
+test('shared timers are room scoped, transient and replay remaining time', async (t) => {
+  const app = await listen();
+  t.after(app.close);
+  const make = async () => (await (await create(app, seed().export({ mode: 'snapshot' }))).json()).room;
+  const room = await make(),
+    other = await make();
+  const join = async (key) => (await connect(app, key)).client;
+  const a = await join(room),
+    b = await join(room),
+    c = await join(other);
+  const read = (ws) =>
+    once(ws, 'message', { signal: AbortSignal.timeout(3500) }).then(
+      ([data]) => JSON.parse(data.toString()).timer,
+    );
+  const send = (ws, cmd) => {
+    const next = read(ws);
+    ws.send(cmd === 'timers' ? cmd : JSON.stringify({ timer: cmd }));
+    return next;
+  };
+  assert.equal(await send(a, 'timers'), null);
+  assert.equal((await send(a, 60)).running, true);
+  const later = await send(b, 'timers');
+  assert.ok(later.remaining > 0 && later.remaining <= 60000);
+  assert.equal(await send(c, 'timers'), null);
+  const paused = read(a);
+  assert.equal((await send(b, 'pause')).running, false);
+  const left = (await paused).remaining;
+  const extended = read(a);
+  await send(b, 'extend');
+  assert.equal((await extended).remaining, left + 60000);
+  const stopped = read(a);
+  await send(b, 'stop');
+  assert.equal(await stopped, null);
+  const { doc } = await connect(app, room);
+  assert.deepEqual(doc.toJSON(), seed().toJSON());
+});

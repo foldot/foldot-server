@@ -93,3 +93,5 @@ Forward POST /versions under the same access controls as /rooms. Send the room e
 A crop may carry the source aspect ratio. Legacy crop records keep their original interpretation. The checkpoint and graph retain original image pixels.
 
 Compound geometry uses normalized closed contours. The projection checks finite pairs, closure, nesting structure and a total per-object limit of 50,000 points.
+
+Editors may subscribe to the transient workshop timer with the text frame timers. Commands start a countdown of up to two hours, pause, resume, add a minute or stop. All subscribed editors in the room receive the current remaining milliseconds and running state. No timer data is written to disk. A restart or the last subscriber leaving clears it.
