@@ -200,3 +200,42 @@ test('viewport broadcasts replay to late editors in the same room and end on dis
   host.close();
   assert.deepEqual(JSON.parse((await stopped)[0]), { id: event.id, cursor: null });
 });
+test('shared versions preserve committed state, are room-specific and survive restart', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pinraft-versions-')),
+    file = join(dir, 'db');
+  let app = await listen(file);
+  t.after(async () => {
+    await app.close();
+    rmSync(dir, { force: true, recursive: true });
+  });
+  const d = seed();
+  d.getMap('meta').set('title', 'Sprint one');
+  const make = async () => (await (await create(app, d.export({ mode: 'snapshot' }))).json()).room;
+  const room = await make(),
+    second = await make();
+  const call = (key, action, fields = {}) =>
+    fetch(app.url + '/versions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room: key, action, ...fields }),
+    });
+  const save = await call(room, 'save', { name: '第一版' });
+  assert.equal(save.status, 201);
+  const item = await save.json();
+  assert.equal(item.revision, 1);
+  assert.equal(item.name, '第一版');
+  assert.equal((await call(second, 'read', { id: item.id })).status, 404);
+  assert.equal((await call(room, 'save', { name: ' ' })).status, 400);
+  const { client, doc } = await connect(app, room),
+    from = doc.version();
+  doc.getMap('meta').set('title', 'Two');
+  const ack = once(client, 'message');
+  client.send(doc.export({ mode: 'update', from }));
+  await ack;
+  await app.close();
+  app = await listen(file);
+  assert.deepEqual(await (await call(room, 'list')).json(), [item]);
+  const graph = await (await call(room, 'read', { id: item.id })).json();
+  assert.equal(graph.entities[0].properties.title, 'Sprint one');
+  assert.equal((await connect(app, room)).doc.getMap('meta').get('title'), 'Two');
+});

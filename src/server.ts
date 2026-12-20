@@ -1,3 +1,4 @@
+import { roomVersions } from './versions.js';
 import { viewLinks, viewPayload } from './views.js';
 import { storage } from './store.js';
 import { createServer, type IncomingMessage } from 'node:http';
@@ -14,6 +15,7 @@ export function createService(file: string, origin?: string) {
   const db = new DatabaseSync(file);
   const store = storage(db);
   const links = viewLinks(db);
+  const versions = roomVersions(db, store);
   const viewers = new Map<WebSocket, string>();
   const sendView = (room: string) => {
     let payload: string | undefined;
@@ -56,26 +58,41 @@ export function createService(file: string, origin?: string) {
   const server = createServer((req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (req.url === '/health' && req.method === 'GET') return res.end('ok');
-    if ((req.url !== '/rooms' && req.url !== '/views') || req.method !== 'POST')
+    if (!['/rooms', '/views', '/versions'].includes(req.url ?? '') || req.method !== 'POST')
       return res.writeHead(404).end();
     if (!allowed(req)) return res.writeHead(403).end();
-    if (req.url === '/views') {
+    if (req.url === '/views' || req.url === '/versions') {
       if (req.headers['content-type'] !== 'application/json') return res.writeHead(415).end();
-      let body = '';
+      const chunks: Buffer[] = [];
+      let total = 0;
       req.on('data', (chunk: Buffer) => {
-        if (body.length + chunk.length > 256) {
+        total += chunk.length;
+        if (total > 1024) {
           if (!res.writableEnded) res.writeHead(413).end();
           return;
         }
-        body += chunk.toString();
+        chunks.push(chunk);
       });
       req.on('error', () => res.destroy());
       req.on('end', () => {
         if (res.writableEnded) return;
         try {
-          const { room, action } = JSON.parse(body);
+          const { room, action, id, name } = JSON.parse(Buffer.concat(chunks).toString());
           if (typeof room !== 'string' || !/^[a-f0-9]{48}$/.test(room) || !store.load(room))
             return res.writeHead(404).end();
+          if (req.url === '/versions') {
+            res.setHeader('Content-Type', 'application/json');
+            if (action === 'list') return res.end(JSON.stringify(versions.list(room)));
+            if (action === 'save' && typeof name === 'string' && name.trim() && name.length <= 100) {
+              const result = versions.save(room, name.trim());
+              return res.writeHead(201).end(JSON.stringify(result));
+            }
+            if (action === 'read' && typeof id === 'string') {
+              const graph = versions.read(room, id);
+              return graph ? res.end(graph) : res.writeHead(404).end();
+            }
+            return res.writeHead(400).end();
+          }
           if (action === 'enable')
             return res
               .writeHead(200, { 'Content-Type': 'application/json' })

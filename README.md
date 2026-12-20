@@ -85,3 +85,7 @@ Library instances can reference a main component on another page. The current pr
 Nested frames use same-page parent relations. The shared validator checks for cycles and a maximum of 32 ancestors. A hidden subtree is filtered recursively from viewer payloads regardless of record order.
 
 An editor may opt in to attach a view rectangle to cursor updates. The service retains only the latest active broadcast in memory for newly connected editors in the same room. The quiet flag suppresses a pointer when the editor is only sharing a viewport. Leaving the room clears the broadcast. No viewport events are delivered to review links.
+
+### Room version history
+
+Forward POST /versions under the same access controls as /rooms. Send the room edit key and an action in a JSON body. The list action returns name, time, revision and id for each saved version. The save action takes a name up to 100 characters and captures the current committed graph. The read action takes a version id and returns a graph from that room. These immutable records include hidden layers and comments, and exclude collaboration history. All room editors can read them. Review links have no access. Each version stores a complete graph in the same SQLite database. Include it in volume backups and budget disk space accordingly.
