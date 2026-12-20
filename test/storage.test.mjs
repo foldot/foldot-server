@@ -257,3 +257,21 @@ test('concurrent deletion and late wire creation preserve history without a brok
   assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
   db.close();
 });
+test('filled vectors can omit an outline in durable storage', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    d = fixture();
+  const s = d.getMap('shapes').get('button');
+  s.set('kind', 'path');
+  s.set('noStroke', true);
+  s.set('interior', '#332233');
+  s.set('points', [
+    [0, 0],
+    [10, 0],
+    [10, 10],
+  ]);
+  s.set('closed', true);
+  repo.write('shape', snapshot(d), d, true);
+  assert.equal(repo.read('shape').data.shapes.find((s) => s.id === 'button').noStroke, true);
+  db.close();
+});
