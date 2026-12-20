@@ -83,3 +83,5 @@ Two-stop fills store a type, angle in degrees and second color alongside the bas
 Library instances can reference a main component on another page. The current projection resolves inherited appearance and text at read time while preserving per-instance overrides. The Loro checkpoint retains independent override flags. Upgrade clients and server together before editing instances.
 
 Nested frames use same-page parent relations. The shared validator checks for cycles and a maximum of 32 ancestors. A hidden subtree is filtered recursively from viewer payloads regardless of record order.
+
+An editor may opt in to attach a view rectangle to cursor updates. The service retains only the latest active broadcast in memory for newly connected editors in the same room. The quiet flag suppresses a pointer when the editor is only sharing a viewport. Leaving the room clears the broadcast. No viewport events are delivered to review links.

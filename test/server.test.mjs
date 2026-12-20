@@ -180,3 +180,23 @@ test('a review link survives service restart, stays read-only and never changes 
   const { doc } = await connect(app, room);
   assert.equal(doc.getMap('meta').get('title'), undefined);
 });
+test('viewport broadcasts replay to late editors in the same room and end on disconnect', async (t) => {
+  const app = await listen();
+  t.after(app.close);
+  const { room } = await (await create(app, seed().export({ mode: 'snapshot' }))).json();
+  const { client: host } = await connect(app, room);
+  const cursor = { page: 'first', x: 0, y: 0, view: { x: 20, y: 50, width: 600, height: 350 }, quiet: true };
+  host.send('cursors');
+  host.send(JSON.stringify(cursor));
+  const pong = once(host, 'pong');
+  host.ping();
+  await pong;
+  const { client: guest } = await connect(app, room);
+  const update = once(guest, 'message', { signal: AbortSignal.timeout(3000) });
+  guest.send('cursors');
+  const event = JSON.parse((await update)[0]);
+  assert.deepEqual(event.cursor, cursor);
+  const stopped = once(guest, 'message', { signal: AbortSignal.timeout(3000) });
+  host.close();
+  assert.deepEqual(JSON.parse((await stopped)[0]), { id: event.id, cursor: null });
+});

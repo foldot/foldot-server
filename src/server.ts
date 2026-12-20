@@ -32,8 +32,11 @@ export function createService(file: string, origin?: string) {
     }
   };
   const clients = new Map<WebSocket, string>();
-  const cursors = new Map<WebSocket, { id: string; last: number }>();
-  function relay(sender: WebSocket, cursor: { page: string; x: number; y: number } | null) {
+  type Broadcast = { x: number; y: number; width: number; height: number };
+  type Pointer = { page: string; x: number; y: number; view?: Broadcast; quiet?: boolean };
+  const cursors = new Map<WebSocket, { id: string; last: number; current?: Pointer }>();
+  function relay(sender: WebSocket, cursor: Pointer | null) {
+    cursors.get(sender)!.current = cursor?.view ? cursor : undefined;
     const message = JSON.stringify({ id: cursors.get(sender)!.id, cursor });
     for (const peer of cursors.keys()) {
       if (
@@ -174,6 +177,9 @@ export function createService(file: string, origin?: string) {
         const peer = cursors.get(ws);
         if (!peer) {
           if (data.toString() !== 'cursors') return ws.close(1003);
+          for (const [client, peer] of cursors)
+            if (clients.get(client) === room && peer.current)
+              ws.send(JSON.stringify({ id: peer.id, cursor: peer.current }));
           cursors.set(ws, { id: randomBytes(8).toString('hex'), last: 0 });
           return;
         }
@@ -190,9 +196,20 @@ export function createService(file: string, origin?: string) {
           )
             return ws.close(1007);
           const now = Date.now();
-          if (now - peer.last < 25) return;
+          if (now - peer.last < 25 && !!peer.current === !!p.view) return;
           peer.last = now;
-          relay(ws, { page: p.page, x: p.x, y: p.y });
+          let view: Broadcast | undefined;
+          if (p.view) {
+            const { x, y, width, height } = p.view;
+            if (
+              ![x, y, width, height].every((v) => Number.isFinite(v) && Math.abs(v) < 1e8) ||
+              width <= 0 ||
+              height <= 0
+            )
+              return ws.close(1007);
+            view = { x, y, width, height };
+          }
+          relay(ws, { page: p.page, x: p.x, y: p.y, view, quiet: p.quiet === true ? true : undefined });
         } catch {
           ws.close(1007);
         }
