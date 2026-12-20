@@ -1,6 +1,6 @@
 {
   "name": "pinraft-server",
-  "version": "0.1.0-alpha.22",
+  "version": "0.1.0-alpha.23",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -17,7 +17,7 @@
     "ws": "8.23.4"
   },
   "devDependencies": {
-    "@pinraft/react": "https://codeload.github.com/pinraft/pinraft-sdk/tar.gz/3aa7e8f9c3b1dc3a9450944027cbf034b562511e",
+    "@pinraft/react": "https://codeload.github.com/pinraft/pinraft-sdk/tar.gz/95a3922bcab467f53b7d1db81658f9c8ca2c5dfb",
     "@types/node": "22.20.8",
     "@types/ws": "8.18.2",
     "typescript": "5.9.3"

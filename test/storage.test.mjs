@@ -211,3 +211,24 @@ test('layer names are independent from visible text in storage', () => {
   assert.equal(item.text, 'button');
   db.close();
 });
+test('both simple and cubic path vertices persist with validated dimensions', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    d = fixture();
+  const row = d.getMap('shapes').get('button');
+  row.set('kind', 'path');
+  row.set('points', [
+    [0, 0],
+    [45, 20, -20, 0, 20, 0],
+    [100, 80],
+  ]);
+  row.set('closed', true);
+  repo.write('path', snapshot(d), d, true);
+  assert.equal(repo.read('path').data.shapes.find((s) => s.id === 'button').points[1].length, 6);
+  row.set('points', [
+    [0, 0],
+    [10, 10],
+  ]);
+  assert.throws(() => repo.write('path', snapshot(d), d));
+  db.close();
+});

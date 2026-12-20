@@ -69,3 +69,5 @@ Frame alignment and distribution are validated and stored with the frame. Childr
 Parametric shape definitions are stored as typed properties. Polygon and star counts, star radius, stroke color and dash pattern are validated before commit.
 
 An optional layer name is stored independently of object text and must be at most 160 characters.
+
+Path points accept either a pair of coordinates or six numbers including two relative cubic controls. The server validates dimensions, closure and interior color before writing.
