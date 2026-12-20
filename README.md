@@ -91,3 +91,5 @@ An editor may opt in to attach a view rectangle to cursor updates. The service r
 Forward POST /versions under the same access controls as /rooms. Send the room edit key and an action in a JSON body. The list action returns name, time, revision and id for each saved version. The save action takes a name up to 100 characters and captures the current committed graph. The read action takes a version id and returns a graph from that room. These immutable records include hidden layers and comments, and exclude collaboration history. All room editors can read them. Review links have no access. Each version stores a complete graph in the same SQLite database. Include it in volume backups and budget disk space accordingly.
 
 A crop may carry the source aspect ratio. Legacy crop records keep their original interpretation. The checkpoint and graph retain original image pixels.
+
+Compound geometry uses normalized closed contours. The projection checks finite pairs, closure, nesting structure and a total per-object limit of 50,000 points.

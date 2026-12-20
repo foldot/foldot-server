@@ -356,3 +356,34 @@ test('aspect crop metadata survives storage while older normalized crops still l
   }
   db.close();
 });
+test('normalized vector contours persist and malformed coordinates fail before SQL mutation', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    d = fixture();
+  const row = d.getMap('shapes').get('button');
+  row.set('kind', 'compound');
+  row.set('contours', [
+    [
+      [
+        [0, 0],
+        [0, 1],
+        [1, 1],
+        [0, 0],
+      ],
+    ],
+  ]);
+  repo.write('logo', snapshot(d), d, true);
+  assert.equal(repo.read('logo').data.shapes.find((s) => s.id === 'button').contours.length, 1);
+  row.set('contours', [
+    [
+      [
+        [0, 0],
+        [0, -1],
+        [1, 1],
+        [0, 0],
+      ],
+    ],
+  ]);
+  assert.throws(() => repo.write('logo', snapshot(d), d));
+  db.close();
+});
