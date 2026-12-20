@@ -51,3 +51,5 @@ Table cells may arrive as a nested Loro map or as part of an older atomic table.
 ## Optional guest cursors
 
 After receiving the first binary snapshot, send the text frame `cursors` to opt in. Send JSON objects with page, x and y in board units at most 20 times per second. Send JSON null to hide the pointer. The service forwards an ephemeral connection id and cursor only to subscribed peers in the same room. Clients filter by page. Cursor messages have a 512-byte limit and never cause a snapshot write or a saved acknowledgement. The server also clears the cursor on disconnect. Older clients can keep using binary edits alone.
+
+Comment records and replyTo edges require a compatible editor and server starting with alpha.9. Upgrade both before creating comments. Replies must point to a thread root on the same page. Room members can read and edit all discussions. No identity claims are made.

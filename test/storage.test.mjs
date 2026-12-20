@@ -96,3 +96,25 @@ test('cell maps and atomic tables project identically through SQL and checkpoint
   }
   db.close();
 });
+test('discussion relations are queryable and invalid parents fail atomically', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    d = fixture();
+  const rows = d.getMap('shapes');
+  for (const id of ['question', 'reply']) {
+    const row = rows.setContainer(id, new LoroMap());
+    for (const [k, v] of Object.entries({ ...rows.get('frame').toJSON(), kind: 'comment', text: id }))
+      row.set(k, v);
+  }
+  rows.get('reply').set('replyTo', 'question');
+  repo.write('thread', snapshot(d), d, true);
+  assert.equal(
+    db.prepare("select target from relations where source='shape:reply' and kind='replyTo'").get().target,
+    'shape:question',
+  );
+  rows.get('reply').set('replyTo', 'frame');
+  assert.throws(() => repo.write('thread', snapshot(d), d));
+  assert.equal(repo.read('thread').revision, 1);
+  assert.equal(repo.read('thread').data.shapes.find((s) => s.id === 'reply').replyTo, 'question');
+  db.close();
+});
