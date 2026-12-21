@@ -350,3 +350,38 @@ test('a rejected update is discarded before another editor commits to the same r
   assert.equal(c.doc.getMap('meta').get('title'), 'Final');
   assert.equal(c.doc.getMap('meta').get('paper'), undefined);
 });
+test('cursor bursts deliver the final position and name, and clearing cancels pending updates', async (t) => {
+  const app = await listen();
+  t.after(app.close);
+  const { room } = await (await create(app, seed().export({ mode: 'snapshot' }))).json();
+  const { client: a } = await connect(app, room),
+    { client: b } = await connect(app, room);
+  for (const ws of [a, b]) {
+    const pong = once(ws, 'pong');
+    ws.send('cursors');
+    ws.ping();
+    await pong;
+  }
+  const seen = [];
+  b.on('message', (data) => seen.push(JSON.parse(data).cursor));
+  const send = (x, name) => a.send(JSON.stringify({ page: 'first', x, y: 6, name }));
+  for (let i = 0; i < 12; i++) send(i, 'Kai');
+  send(12, 'Sky');
+  const ready = async (test) => {
+    for (let n = 0; n < 100; n++) {
+      if (test()) return;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    assert.fail(JSON.stringify(seen));
+  };
+  await ready(() => seen.at(-1)?.x === 12);
+  assert.deepEqual(seen.at(-1), { page: 'first', x: 12, y: 6, name: 'Sky' });
+  send(13, 'Kai');
+  send(14, 'Kai');
+  a.send('null');
+  await ready(() => seen.at(-1) === null);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(seen.at(-1), null);
+  a.close();
+  b.close();
+});

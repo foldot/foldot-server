@@ -68,10 +68,19 @@ export function createService(file: string, origin?: string) {
   const votes = voting((room) => store.read(room)?.data);
   type Broadcast = { x: number; y: number; width: number; height: number };
   type Pointer = { page: string; x: number; y: number; view?: Broadcast; quiet?: boolean; name?: string };
-  const cursors = new Map<WebSocket, { id: string; last: number; current?: Pointer }>();
+  const cursors = new Map<
+    WebSocket,
+    { id: string; last: number; current?: Pointer; pending?: Pointer; timer?: ReturnType<typeof setTimeout> }
+  >();
   function relay(sender: WebSocket, cursor: Pointer | null) {
-    cursors.get(sender)!.current = cursor?.view ? cursor : undefined;
-    const message = JSON.stringify({ id: cursors.get(sender)!.id, cursor });
+    const state = cursors.get(sender);
+    if (!state) return;
+    clearTimeout(state.timer);
+    state.pending = undefined;
+    state.timer = undefined;
+    state.last = cursor ? Date.now() : 0;
+    state.current = cursor?.view ? cursor : undefined;
+    const message = JSON.stringify({ id: state.id, cursor });
     for (const peer of cursors.keys()) {
       if (
         peer !== sender &&
@@ -270,9 +279,6 @@ export function createService(file: string, origin?: string) {
             ![p.x, p.y].every((v) => Number.isFinite(v) && Math.abs(v) < 1e8)
           )
             return ws.close(1007);
-          const now = Date.now();
-          if (now - peer.last < 25 && !!peer.current === !!p.view) return;
-          peer.last = now;
           let view: Broadcast | undefined;
           if (p.view) {
             const { x, y, width, height } = p.view;
@@ -290,7 +296,24 @@ export function createService(file: string, origin?: string) {
             !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(p.name)
               ? p.name.trim() || undefined
               : undefined;
-          relay(ws, { page: p.page, name, x: p.x, y: p.y, view, quiet: p.quiet === true ? true : undefined });
+          const next = {
+            page: p.page,
+            name,
+            x: p.x,
+            y: p.y,
+            view,
+            quiet: p.quiet === true ? true : undefined,
+          };
+          // Input can arrive in a burst even when the client sent events 50 ms apart.
+          // Never leave peers pointing at the first position in that burst.
+          const remaining = 25 - (Date.now() - peer.last);
+          if (remaining <= 0 || !!peer.current !== !!view) relay(ws, next);
+          else {
+            peer.pending = next;
+            peer.timer ??= setTimeout(() => {
+              if (peer.pending && ws.readyState === WebSocket.OPEN) relay(ws, peer.pending);
+            }, remaining);
+          }
         } catch {
           ws.close(1007);
         }
