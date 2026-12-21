@@ -61,7 +61,7 @@ Forward POST /versions under the same access controls as /rooms. Send the room e
 
 ## Optional guest cursors
 
-After receiving the first binary snapshot, send the text frame `cursors` to opt in. Send JSON objects with page, x and y in board units at most 20 times per second. Send JSON null to hide the pointer. The service forwards an ephemeral connection id and cursor only to subscribed peers in the same room. Clients filter by page. Cursor messages have a 512-byte limit and never cause a snapshot write or a saved acknowledgement. The server also clears the cursor on disconnect. Older clients can keep using binary edits alone.
+After receiving the first binary snapshot, send the text frame `cursors` to opt in. Send JSON objects with page, x and y in board units at most 20 times per second. An optional name (up to 32 UTF-16 code units) is an unverified session label, never an identity. Send JSON null to hide the pointer. The service forwards an ephemeral connection id and cursor only to subscribed peers in the same room. Clients filter by page. Cursor messages have a 512-byte limit and never cause a snapshot write or a saved acknowledgement. The server also clears the cursor on disconnect. Older clients can keep using binary edits alone.
 
 An editor may opt in to attach a view rectangle to cursor updates. The service retains only the latest active broadcast in memory for newly connected editors in the same room. The quiet flag suppresses a pointer when the editor is only sharing a viewport. Leaving the room clears the broadcast. No viewport events are delivered to review links.
 

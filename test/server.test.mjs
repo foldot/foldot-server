@@ -185,7 +185,14 @@ test('viewport broadcasts replay to late editors in the same room and end on dis
   t.after(app.close);
   const { room } = await (await create(app, seed().export({ mode: 'snapshot' }))).json();
   const { client: host } = await connect(app, room);
-  const cursor = { page: 'first', x: 0, y: 0, view: { x: 20, y: 50, width: 600, height: 350 }, quiet: true };
+  const cursor = {
+    name: 'River',
+    page: 'first',
+    x: 0,
+    y: 0,
+    view: { x: 20, y: 50, width: 600, height: 350 },
+    quiet: true,
+  };
   host.send('cursors');
   host.send(JSON.stringify(cursor));
   const pong = once(host, 'pong');

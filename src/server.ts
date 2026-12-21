@@ -58,7 +58,7 @@ export function createService(file: string, origin?: string) {
   const clocks = timers();
   const votes = voting((room) => store.read(room)?.data);
   type Broadcast = { x: number; y: number; width: number; height: number };
-  type Pointer = { page: string; x: number; y: number; view?: Broadcast; quiet?: boolean };
+  type Pointer = { page: string; x: number; y: number; view?: Broadcast; quiet?: boolean; name?: string };
   const cursors = new Map<WebSocket, { id: string; last: number; current?: Pointer }>();
   function relay(sender: WebSocket, cursor: Pointer | null) {
     cursors.get(sender)!.current = cursor?.view ? cursor : undefined;
@@ -280,7 +280,13 @@ export function createService(file: string, origin?: string) {
               return ws.close(1007);
             view = { x, y, width, height };
           }
-          relay(ws, { page: p.page, x: p.x, y: p.y, view, quiet: p.quiet === true ? true : undefined });
+          const name =
+            typeof p.name === 'string' &&
+            p.name.length <= 32 &&
+            !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(p.name)
+              ? p.name.trim() || undefined
+              : undefined;
+          relay(ws, { page: p.page, name, x: p.x, y: p.y, view, quiet: p.quiet === true ? true : undefined });
         } catch {
           ws.close(1007);
         }
