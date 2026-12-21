@@ -502,3 +502,20 @@ test('color entities have one definition, linked projections and no private pale
   assert.ok(viewPayload(doc).includes('#117799'));
   db.close();
 });
+test('SQLite projection and room checkpoint preserve fractional typography', () => {
+  const db = new DatabaseSync(':memory:');
+  const repo = storage(db);
+  const doc = fixture();
+  const label = doc.getMap('shapes').get('button');
+  label.set('lineHeight', 1.65);
+  label.set('letterSpacing', -0.035);
+  repo.write('type', snapshot(doc), doc, true);
+  const data = repo.read('type').data;
+  const saved = data.shapes.find((s) => s.id === 'button');
+  assert.equal(saved.lineHeight, 1.65);
+  assert.equal(saved.letterSpacing, -0.035);
+  const reopened = new LoroDoc();
+  reopened.import(repo.load('type'));
+  assert.deepEqual(toGraph(project(reopened)), toGraph(data));
+  db.close();
+});
