@@ -12,6 +12,15 @@ import { WebSocketServer, WebSocket } from 'ws';
 const limit = 16 * 1024 * 1024;
 const newKey = () => randomBytes(24).toString('hex');
 
+function isBoard(doc: LoroDoc) {
+  const meta = doc.getMap('meta');
+  try {
+    return meta.get('version') === 1;
+  } finally {
+    meta.free();
+  }
+}
+
 // Every document has one edit capability. Keep it out of URLs and access logs.
 export function createService(file: string, origin?: string) {
   const db = new DatabaseSync(file);
@@ -147,12 +156,7 @@ export function createService(file: string, origin?: string) {
       if (res.writableEnded) return;
       const doc = new LoroDoc();
       try {
-        if (
-          !size ||
-          doc.import(Buffer.concat(chunks)).pending?.size ||
-          doc.getMap('meta').get('version') !== 1
-        )
-          throw Error();
+        if (!size || doc.import(Buffer.concat(chunks)).pending?.size || !isBoard(doc)) throw Error();
         const body = doc.export({ mode: 'snapshot' });
         if (body.byteLength > limit) return res.writeHead(413).end();
         const room = newKey();
@@ -299,7 +303,7 @@ export function createService(file: string, origin?: string) {
         if (!cached) doc.import(store.load(room)!);
         const previous = doc.frontiers();
         const changes = doc.import(data);
-        if (changes.pending?.size || doc.getMap('meta').get('version') !== 1) return ws.close(1008);
+        if (changes.pending?.size || !isBoard(doc)) return ws.close(1008);
         if (changes.success.size) {
           const body = doc.export({ mode: 'snapshot' });
           if (body.length > limit) return ws.close(1009);
