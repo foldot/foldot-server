@@ -18,6 +18,12 @@ On main, an optional numeric `bend` property on a wire records a user-adjusted c
 
 The same wire can persist a hex stroke color, weight, dash pattern and one of three arrowhead modes. The validator rejects unknown patterns and arrowhead values before committing a checkpoint. [SDK fields](https://github.com/foldot/foldot-sdk#wire-styling-and-keyboard-access)
 
+## Style each end of a connector
+
+On main, wire entities can store `startTip` and `endTip` as separate optional properties. Each takes `none`, `open`, `arrow`, `triangle`, `diamond`, `circle` or `bar`. Missing values inherit the corresponding end of the existing `arrowheads` preset. SQLite stores only the authored properties. A tip change preserves the `from` and `to` relationships. Unknown values and tip properties on other entity types fail validation before storage.
+
+Keep editor, SDK and server on matching builds. The schema remains `foldot.board/1`. Existing boards need no rewrite. Older readers including alpha.80 cannot read the new fields. [SDK example](https://github.com/foldot/foldot-sdk#style-each-end-of-a-connector)
+
 ## Connect anywhere on a shape
 
 On main, either wire endpoint can store a local position as `{u, v}` in its existing `fromPort` or `toPort` property. The validator accepts only two finite numbers from 0 to 1. Named side strings and omitted properties retain their meaning. Each end merges independently, with both coordinates stored together. SQLite and binary checkpoints keep the same from and to relationships. Upgrade the SDK, server and editor together before exchanging custom positions.

@@ -14,6 +14,10 @@ main 上的连接线通过可选数值属性 `bend` 保存手动调整的弯曲�
 
 颜色、粗细、线型和箭头模式同样作为连线属性保存。无效的线型或箭头配置会在提交前被拒绝，快照和关系保持不变。
 
+## 单独设置连线两端的样式
+
+main 版在 wire 对象上独立存储可选的 `startTip`、`endTip`。两端都可以选 none、open、arrow、triangle、diamond、circle 或 bar。未设置时沿用原有 `arrowheads` 预设。只改标记时，from 和 to 关系不变。非法取值或在其他对象上填写这些属性会被拒绝。沿用 `foldot.board/1`，旧画板无需改写，协作时请一起升级三端。alpha.80 尚不支持新属性。[SDK 示例](https://github.com/foldot/foldot-sdk#style-each-end-of-a-connector)
+
 ## 自定义轮廓位置
 
 main 允许在已有 `fromPort` 或 `toPort` 属性中保存 `{u,v}`。对象仅含两个 0 至 1 的有限数值。每个端点上的坐标作为一组同步，两端可独立编辑。原有四个边名和自动落点保持兼容。SQLite 记录、二进制快照和评审图谱仍沿用原有端点关系。使用前请同步升级三端。

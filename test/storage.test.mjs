@@ -1118,6 +1118,8 @@ test('wire bends survive SQL projection and snapshots, reset cleanly and reject 
     to: 'button',
     bend: -57.5,
     arrowheads: 'both',
+    startTip: 'circle',
+    endTip: 'arrow',
     dash: 'dash-dot',
     weight: 4,
     stroke: '#ea9210',
@@ -1135,6 +1137,9 @@ test('wire bends survive SQL projection and snapshots, reset cleanly and reject 
   link.delete('bend');
   for (const [name, value] of [
     ['arrowheads', 'diagonal'],
+    ['startTip', 'unavailable'],
+    ['endTip', false],
+    ['endTip', { name: 'bar' }],
     ['dash', 'broken'],
     ['weight', 0],
     ['stroke', 'pink'],
@@ -1144,6 +1149,10 @@ test('wire bends survive SQL projection and snapshots, reset cleanly and reject 
     assert.throws(() => store.write('review', snapshot(doc), doc));
     link.set(name, before);
   }
+  const button = doc.getMap('shapes').get('button');
+  button.set('startTip', 'bar');
+  assert.throws(() => store.write('review', snapshot(doc), doc));
+  button.delete('startTip');
   doc.getMap('shapes').get('button').set('bend', 9);
   assert.throws(() => store.write('review', snapshot(doc), doc));
   assert.deepEqual(store.load('review'), good);
@@ -1157,6 +1166,18 @@ test('wire bends survive SQL projection and snapshots, reset cleanly and reject 
     [props.dash, props.weight, props.arrowheads, props.stroke],
     ['dash-dot', 4, 'both', '#ea9210'],
   );
+  assert.deepEqual([props.startTip, props.endTip], ['circle', 'arrow']);
+  const reopened = new LoroDoc();
+  reopened.import(store.load('review'));
+  assert.deepEqual(toGraph(project(reopened)), after);
+  reopened.free();
+  link.set('startTip', 'diamond');
+  link.delete('endTip');
+  store.write('review', snapshot(doc), doc);
+  const updated = toGraph(store.read('review').data).entities.find((s) => s.id === 'shape:review').properties;
+  assert.equal(updated.startTip, 'diamond');
+  assert.equal(updated.arrowheads, 'both');
+  assert.equal('endTip' in updated, false);
   assert.equal('bend' in after.entities.find((s) => s.id === 'shape:review').properties, false);
   assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
   db.close();
