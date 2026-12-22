@@ -598,3 +598,24 @@ test('object comment anchors remain normalized through geometry-only updates and
   assert.ok(!viewPayload(result).includes('shape:thread'));
   db.close();
 });
+test('auto layout sizing and padding survive geometry updates without flattening the child', () => {
+  const d = fixture(),
+    db = new DatabaseSync(':memory:'),
+    repo = storage(db);
+  const f = d.getMap('shapes').get('frame'),
+    button = d.getMap('shapes').get('button');
+  f.set('layout', 'grid');
+  f.set('sizingY', 'hug');
+  f.set('rowGap', 24);
+  f.set('insets', { top: 12, right: 22, bottom: 10, left: 8 });
+  button.set('sizingX', 'fill');
+  repo.write('layout', snapshot(d), d, true);
+  const prior = d.frontiers();
+  f.set('geometry', { x: 2, y: 5, width: 720, height: 200, angle: 0 });
+  repo.write('layout', snapshot(d), d, false, prior);
+  const result = repo.read('layout').data;
+  assert.deepEqual(toGraph(result), toGraph(project(d)));
+  assert.equal(result.shapes.find((s) => s.id === 'button').width, 100);
+  assert.equal(result.shapes.find((s) => s.id === 'button').sizingX, 'fill');
+  db.close();
+});

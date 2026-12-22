@@ -134,3 +134,5 @@ Named color definitions live in style entities. A linked shape stores its style 
 Prototype overlays store the action on the source entity and keep the destination in the same page's existing `to` relation. A view link omits both when the target is hidden. Playback state stays local. Update the server and room clients together before using these actions.
 
 Object comments use an `anchor` relation and a normalized `pin` property on the root comment. A move writes the object's geometry once. The editor resolves pin positions from that geometry and the layout of ancestor frames. Replies keep their `replyTo` relation. Review links omit discussions, including anchor relations. Update room clients and server together.
+
+Layout policies use the same entity properties as the client. Frame padding, row gaps and per-axis sizing are stored separately from the geometry register. The database keeps intrinsic dimensions so the editor can reflow a nested frame without overwriting its fixed dimensions.
