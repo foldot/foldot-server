@@ -142,3 +142,5 @@ Named typography is stored as textStyle entities and outgoing textStyle relation
 Review links include the prototype viewport dimensions and fixed-layer flags. Presentation scroll positions belong to each viewer and are never written to a room.
 
 Component variant definitions are stored as variantSet entities. Each participating original has a variantSet relationship and an ordered variantValues property. Instances use their existing instanceOf relationships, including across pages. Read-only clients receive resolved shapes without set definitions, variant names or membership edges. Use matching editor and server builds when introducing these fields.
+
+**Variant sync in alpha.79.** Property picks merge independently in the binary checkpoint. SQLite and the read-only payload expose only the resolved result. One editable instance points to one source via instanceOf, even when separate clients changed different properties. Upgrade editors and server together. Existing alpha.78 files can be opened without migration. Keep a database backup before upgrading a shared server.

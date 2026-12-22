@@ -718,3 +718,52 @@ test('variant set definitions and source relations survive geometry updates but 
   db.close();
   doc.free();
 });
+test('independent variant axes merge into a single stored instance relationship and remain private on review', () => {
+  const db = new DatabaseSync(':memory:'),
+    store = storage(db),
+    doc = fixture();
+  doc.getMap('variantSets').set('cta', { name: 'Private theme', axes: ['State', 'Glaze'], kind: 'button' });
+  const shapes = doc.getMap('shapes');
+  const original = shapes.get('button');
+  for (const [i, state] of ['Idle', 'Active', 'Idle', 'Active'].entries()) {
+    const source = shapes.setContainer('m' + i, new LoroMap());
+    for (const [k, v] of Object.entries(original.toJSON())) source.set(k, v);
+    source.set('library', true);
+    source.set('variantSet', 'cta');
+    source.set('variantValues', [state, i < 2 ? 'Pine' : 'Ink']);
+    source.set('fill', ['#112233', '#223344', '#334455', '#445566'][i]);
+  }
+  original.set('instanceOf', 'm0');
+  original.set('overrides', ['text']);
+  store.write('design', snapshot(doc), doc, true);
+  const left = doc.fork(),
+    right = doc.fork();
+  left.getMap('shapes').get('button').ensureMergeableMap('variantPicks').set('0', ['cta', 'Active']);
+  right.getMap('shapes').get('button').ensureMergeableMap('variantPicks').set('1', ['cta', 'Ink']);
+  doc.import(snapshot(left));
+  doc.import(snapshot(right));
+  store.write('design', snapshot(doc), doc);
+  const data = store.read('design').data;
+  const target = data.shapes.find((s) => s.id === 'button');
+  assert.equal(target.instanceOf, 'm3');
+  assert.equal(target.fill, '#445566');
+  assert.equal(
+    db
+      .prepare(
+        "select target from relations where room='design' and source='shape:button' and kind='instanceOf'",
+      )
+      .get().target,
+    'shape:m3',
+  );
+  assert.doesNotMatch(JSON.stringify(toGraph(data)), /variantPicks/);
+  assert.doesNotMatch(viewPayload(data), /variantPicks|Private theme|variantValues|instanceOf/);
+  const restored = new LoroDoc();
+  restored.import(store.load('design'));
+  assert.deepEqual(toGraph(project(restored)), toGraph(data));
+  const rev = store.read('design').revision;
+  doc.getMap('shapes').get('button').ensureMergeableMap('variantPicks').set('0', ['cta', 123]);
+  assert.throws(() => store.write('design', snapshot(doc), doc));
+  assert.equal(store.read('design').revision, rev);
+  for (const d of [doc, left, right, restored]) d.free();
+  db.close();
+});
