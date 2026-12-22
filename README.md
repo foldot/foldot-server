@@ -10,7 +10,11 @@ A small, single-process collaboration service for the [Foldot canvas](https://gi
 
 [Run](#run) · [Deployment](#deployment-boundary) · [Sync](#protocol-v1) · [Persistence](#structured-persistence) · [Room versions](#room-version-history)
 
-The Foldot name appears on main. Released alpha.79 archives retain the earlier branding. Run matching versions of the editor and server. For color modes and prototype variables build both from main.
+Use [Foldot Server alpha.80](https://github.com/foldot/foldot-server/releases/tag/v0.1.0-alpha.80) with the matching editor and SDK, or build all three from main. Back up the data directory before upgrading. Earlier release archives keep their original names.
+
+## Diagram bends
+
+On main, an optional numeric `bend` property on a wire records a user-adjusted curve. The accepted range is −10000 to 10000 board units. A missing value enables automatic routing. The existing `from` and `to` relations determine the endpoints. SQLite persists the property and snapshot together. Clients derive the ports, curve and label position. Update clients and server together before saving a bend. Older readers can reject this property.
 
 ## Run
 

@@ -1099,3 +1099,46 @@ test('v1 rooms and immutable checkpoints read under the current contract without
   db.close();
   doc.free();
 });
+
+test('wire bends survive SQL projection and snapshots, reset cleanly and reject invalid writes atomically', () => {
+  const db = new DatabaseSync(':memory:'),
+    store = storage(db),
+    doc = fixture();
+  const link = doc.getMap('shapes').setContainer('review', new LoroMap());
+  for (const [k, v] of Object.entries({
+    kind: 'wire',
+    z: 3,
+    geometry: { x: 0, y: 0, width: 1, height: 1, angle: 0 },
+    ink: '#222222',
+    fill: '#ffffff',
+    size: 14,
+    text: 'Proof',
+    routing: 'curve',
+    from: 'frame',
+    to: 'button',
+    bend: -57.5,
+  }))
+    link.set(k, v);
+  const good = snapshot(doc);
+  store.write('review', good, doc, true);
+  const orig = toGraph(store.read('review').data);
+  assert.deepEqual(orig, toGraph(project(doc)));
+  assert.equal(orig.entities.find((s) => s.id === 'shape:review').properties.bend, -57.5);
+  for (const bad of [false, '1', 10001, -10001]) {
+    link.set('bend', bad);
+    assert.throws(() => store.write('review', snapshot(doc), doc));
+  }
+  link.delete('bend');
+  doc.getMap('shapes').get('button').set('bend', 9);
+  assert.throws(() => store.write('review', snapshot(doc), doc));
+  assert.deepEqual(store.load('review'), good);
+  assert.equal(store.read('review').revision, 1);
+  doc.getMap('shapes').get('button').delete('bend');
+  store.write('review', snapshot(doc), doc);
+  const after = toGraph(store.read('review').data);
+  assert.deepEqual(after.relations, orig.relations);
+  assert.equal('bend' in after.entities.find((s) => s.id === 'shape:review').properties, false);
+  assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
+  db.close();
+  doc.free();
+});
