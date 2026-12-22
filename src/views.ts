@@ -14,6 +14,7 @@ export function viewPayload(data: DocumentData) {
     .map((s) => ({
       ...s,
       to: s.to && hidden.has(s.to) ? undefined : s.to,
+      interaction: s.to && hidden.has(s.to) ? undefined : s.interaction,
       instanceOf: undefined,
       overrides: undefined,
       style: undefined,

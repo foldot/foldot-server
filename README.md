@@ -130,3 +130,5 @@ The writer keeps at most eight active committed documents with a combined snapsh
 Child constraints are stored alongside geometry. Clients commit the frame resize and affected child positions together. SQLite updates all compatible geometry rows and the room revision in one transaction.
 
 Named color definitions live in style entities. A linked shape stores its style relation and the currently projected paint. The server omits palette definitions and style identifiers from review payloads.
+
+Prototype overlays store the action on the source entity and keep the destination in the same page's existing `to` relation. A view link omits both when the target is hidden. Playback state stays local. Update the server and room clients together before using these actions.

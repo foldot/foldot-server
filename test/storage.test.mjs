@@ -519,3 +519,50 @@ test('SQLite projection and room checkpoint preserve fractional typography', () 
   assert.deepEqual(toGraph(project(reopened)), toGraph(data));
   db.close();
 });
+test('prototype actions round-trip through SQLite graph rows and room checkpoints', () => {
+  const db = new DatabaseSync(':memory:');
+  const repo = storage(db);
+  const doc = fixture();
+  const label = doc.getMap('shapes').get('button');
+  const interaction = { action: 'overlay', position: 'bottom', dismissOutside: false };
+  label.set('interaction', interaction);
+  repo.write('prototype', snapshot(doc), doc, true);
+  const graph = toGraph(repo.read('prototype').data);
+  const props = graph.entities.find((e) => e.id === 'shape:button').properties;
+  assert.deepEqual(props.interaction, interaction);
+  assert.equal(props.to, undefined);
+  assert.equal(graph.relations.find((r) => r.kind === 'to').target, 'shape:frame');
+  const copy = new LoroDoc();
+  copy.import(repo.load('prototype'));
+  assert.deepEqual(toGraph(project(copy)), graph);
+  label.delete('to');
+  label.set('interaction', { action: 'back' });
+  repo.write('prototype', snapshot(doc), doc);
+  const updated = toGraph(repo.read('prototype').data);
+  assert.equal(
+    updated.relations.some((r) => r.kind === 'to'),
+    false,
+  );
+  assert.deepEqual(updated, toGraph(project(doc)));
+  db.close();
+});
+test('view links remove hidden overlay destinations and keep standalone actions', () => {
+  const doc = fixture();
+  const frame = doc.getMap('shapes').get('frame');
+  frame.set('hidden', true);
+  const button = doc.getMap('shapes').get('button');
+  button.delete('parent');
+  button.set('interaction', { action: 'overlay', position: 'left' });
+  const visible = () => JSON.parse(viewPayload(project(doc)));
+  const view = visible();
+  assert.equal(
+    view.relations.some((r) => r.kind === 'to'),
+    false,
+  );
+  assert.equal(view.entities.find((e) => e.id === 'shape:button').properties.interaction, undefined);
+  button.delete('to');
+  button.set('interaction', { action: 'close' });
+  assert.deepEqual(visible().entities.find((e) => e.id === 'shape:button').properties.interaction, {
+    action: 'close',
+  });
+});
