@@ -1184,6 +1184,8 @@ test('waypoints and label distance persist as wire properties with atomic rollba
       [32, -51],
     ],
     labelPercent: 21,
+    fromPort: 'right',
+    toPort: 'top',
     autoRoute: true,
   }))
     link.set(k, v);
@@ -1196,6 +1198,7 @@ test('waypoints and label distance persist as wire properties with atomic rollba
     [32, -51],
   ]);
   assert.equal(expected.labelPercent, 21);
+  assert.deepEqual([expected.fromPort, expected.toPort], ['right', 'top']);
   assert.equal(expected.autoRoute, true);
   const copy = new LoroDoc();
   copy.import(store.load('map'));
@@ -1210,6 +1213,8 @@ test('waypoints and label distance persist as wire properties with atomic rollba
     ['labelPercent', 40.5],
     ['labelPercent', 96],
     ['autoRoute', 'yes'],
+    ['fromPort', 'north'],
+    ['toPort', {}],
   ]) {
     link.set(key, bad);
     assert.throws(() => store.write('map', snapshot(doc), doc));
@@ -1219,6 +1224,8 @@ test('waypoints and label distance persist as wire properties with atomic rollba
   const start = doc.frontiers();
   link.delete('waypoints');
   link.delete('labelPercent');
+  link.delete('fromPort');
+  link.delete('toPort');
   link.delete('autoRoute');
   store.write('map', snapshot(doc), doc, false, start);
   const after = store.read('map');
@@ -1227,6 +1234,8 @@ test('waypoints and label distance persist as wire properties with atomic rollba
   const wire = after.data.shapes.find((s) => s.id === 'route');
   assert.equal(wire.waypoints, undefined);
   assert.equal(wire.labelPercent, undefined);
+  assert.equal(wire.fromPort, undefined);
+  assert.equal(wire.toPort, undefined);
   assert.equal(wire.autoRoute, undefined);
   assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
   db.close();
