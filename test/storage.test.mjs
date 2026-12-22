@@ -802,3 +802,40 @@ test('color mode relationships survive SQLite reload and view links disclose onl
   fresh.free();
   d.free();
 });
+
+test('a base-mode instance of a themed component keeps its own paint in SQL and review views', () => {
+  const d = fixture(),
+    db = new DatabaseSync(':memory:'),
+    store = storage(db);
+  const shapes = d.getMap('shapes');
+  const original = shapes.get('button');
+  original.set('library', true);
+  original.set('style', 'accent');
+  d.getMap('styles').set('accent', { name: 'Private paint', fill: '#123456' });
+  const mode = d.getMap('colorModes').ensureMergeableMap('dim');
+  mode.set('name', 'Private color mode');
+  mode.ensureMergeableMap('values').set('accent', '#f1e2d3');
+  shapes.get('frame').set('colorMode', 'dim');
+  const copy = shapes.setContainer('copy', new LoroMap());
+  for (const [k, v] of Object.entries(original.toJSON()))
+    if (!['library', 'style', 'parent', 'to'].includes(k)) copy.set(k, v);
+  copy.set('instanceOf', 'button');
+  store.write('design', snapshot(d), d, true);
+  function verify(color) {
+    const row = store.read('design').data;
+    assert.equal(row.shapes.find((s) => s.id === 'button').fill, '#f1e2d3');
+    assert.equal(row.shapes.find((s) => s.id === 'copy').fill, color);
+    const payload = viewPayload(row);
+    assert.doesNotMatch(payload, /Private|instanceOf|colorMode/);
+    assert.equal(JSON.parse(payload).entities.find((e) => e.id === 'shape:copy').properties.fill, color);
+  }
+  verify('#123456');
+  copy.set('parent', 'frame');
+  store.write('design', snapshot(d), d);
+  verify('#f1e2d3');
+  copy.delete('parent');
+  store.write('design', snapshot(d), d);
+  verify('#123456');
+  db.close();
+  d.free();
+});
