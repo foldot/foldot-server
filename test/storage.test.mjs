@@ -1117,6 +1117,10 @@ test('wire bends survive SQL projection and snapshots, reset cleanly and reject 
     from: 'frame',
     to: 'button',
     bend: -57.5,
+    arrowheads: 'both',
+    dash: 'dash-dot',
+    weight: 4,
+    stroke: '#ea9210',
   }))
     link.set(k, v);
   const good = snapshot(doc);
@@ -1129,6 +1133,17 @@ test('wire bends survive SQL projection and snapshots, reset cleanly and reject 
     assert.throws(() => store.write('review', snapshot(doc), doc));
   }
   link.delete('bend');
+  for (const [name, value] of [
+    ['arrowheads', 'diagonal'],
+    ['dash', 'broken'],
+    ['weight', 0],
+    ['stroke', 'pink'],
+  ]) {
+    const before = link.get(name);
+    link.set(name, value);
+    assert.throws(() => store.write('review', snapshot(doc), doc));
+    link.set(name, before);
+  }
   doc.getMap('shapes').get('button').set('bend', 9);
   assert.throws(() => store.write('review', snapshot(doc), doc));
   assert.deepEqual(store.load('review'), good);
@@ -1137,6 +1152,11 @@ test('wire bends survive SQL projection and snapshots, reset cleanly and reject 
   store.write('review', snapshot(doc), doc);
   const after = toGraph(store.read('review').data);
   assert.deepEqual(after.relations, orig.relations);
+  const props = after.entities.find((s) => s.id === 'shape:review').properties;
+  assert.deepEqual(
+    [props.dash, props.weight, props.arrowheads, props.stroke],
+    ['dash-dot', 4, 'both', '#ea9210'],
+  );
   assert.equal('bend' in after.entities.find((s) => s.id === 'shape:review').properties, false);
   assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
   db.close();

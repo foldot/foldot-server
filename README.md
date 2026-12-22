@@ -16,6 +16,8 @@ Use [Foldot Server alpha.80](https://github.com/foldot/foldot-server/releases/ta
 
 On main, an optional numeric `bend` property on a wire records a user-adjusted curve. The accepted range is −10000 to 10000 board units. A missing value enables automatic routing. The existing `from` and `to` relations determine the endpoints. SQLite persists the property and snapshot together. Clients derive the ports, curve and label position. Update clients and server together before saving a bend. Older readers can reject this property.
 
+The same wire can persist a hex stroke color, weight, dash pattern and one of three arrowhead modes. The validator rejects unknown patterns and arrowhead values before committing a checkpoint. [SDK fields](https://github.com/foldot/foldot-sdk#wire-styling-and-keyboard-access)
+
 ## Run
 
 Use the [web repository’s Compose setup](https://github.com/foldot/foldot#self-host-with-collaboration) for the complete product. For a standalone server, download the [.tar.gz release asset](https://github.com/foldot/foldot-server/releases) containing dist, package.json and the lockfile. Extract it in a new directory and run `npm ci --omit=dev` followed by `npm start`. GitHub’s automatic source archive requires a build.
