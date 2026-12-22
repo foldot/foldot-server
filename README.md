@@ -158,3 +158,7 @@ A colorMode entity stores per-color values keyed by style ID. A frame's colorMod
 ### Offline handoff on main
 
 Generated prototypes sync as ordinary frames, text, buttons and destination relations. The server and offline player export share the SDK's `reviewDocument` filter. Live views include visible content on all pages. The offline presentation exporter restricts that further to visible frames on the active page. It runs in the client and never sends an export to the server. Revoking a review link cannot recall a downloaded file.
+
+### Prototype flow starts on main
+
+A frame's optional `flowName` is a single-line property stored on the frame entity. Existing `to` relations determine reachability. Hidden starts are excluded from live review. A flow shortcut changes the viewer's opening frame while the same view token still grants access to all visible pages. Revoking that token disables every shortcut. Offline single-flow presentations are filtered by the client. Update the server and editor together before using named flows.

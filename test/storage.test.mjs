@@ -839,3 +839,31 @@ test('a base-mode instance of a themed component keeps its own paint in SQL and 
   db.close();
   d.free();
 });
+
+test('named flow starts persist on frames, travel to live reviews and reject invalid updates atomically', () => {
+  const d = fixture(),
+    db = new DatabaseSync(':memory:'),
+    store = storage(db);
+  const frame = d.getMap('shapes').get('frame');
+  frame.set('flowName', 'Boarding pass');
+  store.write('ferry', snapshot(d), d, true);
+  const initial = store.read('ferry');
+  assert.equal(initial.data.shapes.find((s) => s.id === 'frame').flowName, 'Boarding pass');
+  assert.match(viewPayload(initial.data), /Boarding pass/);
+  const copy = new LoroDoc();
+  copy.import(store.load('ferry'));
+  assert.deepEqual(toGraph(project(copy)), toGraph(initial.data));
+  frame.set('hidden', true);
+  store.write('ferry', snapshot(d), d);
+  assert.doesNotMatch(viewPayload(store.read('ferry').data), /Boarding pass/);
+  frame.set('flowName', ' '.repeat(2));
+  assert.throws(() => store.write('ferry', snapshot(d), d));
+  frame.set('flowName', 'First');
+  d.getMap('shapes').get('button').set('flowName', 'Bad');
+  assert.throws(() => store.write('ferry', snapshot(d), d));
+  assert.equal(store.read('ferry').revision, 2);
+  assert.equal(store.read('ferry').data.shapes.find((s) => s.id === 'frame').flowName, 'Boarding pass');
+  copy.free();
+  d.free();
+  db.close();
+});
