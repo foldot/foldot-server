@@ -1162,3 +1162,69 @@ test('wire bends survive SQL projection and snapshots, reset cleanly and reject 
   db.close();
   doc.free();
 });
+
+test('waypoints and label distance persist as wire properties with atomic rollback on malformed values', () => {
+  const db = new DatabaseSync(':memory:'),
+    store = storage(db),
+    doc = fixture();
+  const link = doc.getMap('shapes').setContainer('route', new LoroMap());
+  for (const [k, v] of Object.entries({
+    kind: 'wire',
+    z: 3,
+    geometry: { x: 0, y: 0, width: 1, height: 1, angle: 0 },
+    ink: '#222222',
+    fill: '#ffffff',
+    size: 14,
+    text: 'Route',
+    routing: 'curve',
+    from: 'frame',
+    to: 'button',
+    waypoints: [
+      [-41, 14.2],
+      [32, -51],
+    ],
+    labelPercent: 21,
+  }))
+    link.set(k, v);
+  const good = snapshot(doc);
+  store.write('map', good, doc, true);
+  const graph = toGraph(store.read('map').data);
+  const expected = graph.entities.find((s) => s.id === 'shape:route').properties;
+  assert.deepEqual(expected.waypoints, [
+    [-41, 14.2],
+    [32, -51],
+  ]);
+  assert.equal(expected.labelPercent, 21);
+  const copy = new LoroDoc();
+  copy.import(store.load('map'));
+  assert.deepEqual(toGraph(project(copy)), graph);
+  for (const [key, bad] of [
+    ['waypoints', []],
+    ['waypoints', [[0]]],
+    ['waypoints', [[1, 2, 3]]],
+    ['waypoints', [['0', 1]]],
+    ['waypoints', Array(33).fill([0, 1])],
+    ['labelPercent', 1],
+    ['labelPercent', 40.5],
+    ['labelPercent', 96],
+  ]) {
+    link.set(key, bad);
+    assert.throws(() => store.write('map', snapshot(doc), doc));
+    assert.deepEqual(store.load('map'), good);
+    link.set(key, expected[key]);
+  }
+  const start = doc.frontiers();
+  link.delete('waypoints');
+  link.delete('labelPercent');
+  store.write('map', snapshot(doc), doc, false, start);
+  const after = store.read('map');
+  assert.equal(after.revision, 2);
+  assert.deepEqual(toGraph(after.data).relations, graph.relations);
+  const wire = after.data.shapes.find((s) => s.id === 'route');
+  assert.equal(wire.waypoints, undefined);
+  assert.equal(wire.labelPercent, undefined);
+  assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
+  db.close();
+  doc.free();
+  copy.free();
+});

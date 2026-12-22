@@ -18,6 +18,10 @@ On main, an optional numeric `bend` property on a wire records a user-adjusted c
 
 The same wire can persist a hex stroke color, weight, dash pattern and one of three arrowhead modes. The validator rejects unknown patterns and arrowhead values before committing a checkpoint. [SDK fields](https://github.com/foldot/foldot-sdk#wire-styling-and-keyboard-access)
 
+## Waypoints and labels
+
+Matching main builds accept two optional wire properties. `waypoints` holds 1–32 ordered pairs of finite board offsets from the attachment midpoint. `labelPercent` is an integer from 5 to 95. Deleting these properties restores the default layout. They use the existing entity row, checkpoint and review projection. Endpoint relations do not change. Concurrent edits to the list resolve as a single property. Older builds including alpha.80 reject these fields. Back up the data directory before updating all three components.
+
 ## Run
 
 Use the [web repository’s Compose setup](https://github.com/foldot/foldot#self-host-with-collaboration) for the complete product. For a standalone server, download the [.tar.gz release asset](https://github.com/foldot/foldot-server/releases) containing dist, package.json and the lockfile. Extract it in a new directory and run `npm ci --omit=dev` followed by `npm start`. GitHub’s automatic source archive requires a build.
