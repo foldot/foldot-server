@@ -1,0 +1,25 @@
+# <img src="docs/foldot.svg" width="40" height="40" alt=""> Foldot Server
+
+**Unfold your ideas.** The open-source canvas you can build on.
+
+[英文协议与部署说明](README.md) · [完整画板](https://github.com/pinraft/pinraft/blob/main/README.zh-CN.md) · [产品路线与开源边界](https://github.com/pinraft/pinraft/blob/main/docs/roadmap.zh-CN.md)
+
+Foldot 的单进程协作服务使用 WebSocket 同步 Loro 更新，用 SQLite 保存检查点、版本以及 `pinraft.board/1` 的对象、属性和关系。协作后端保持 MIT 开源，完整自托管无需付费组件。
+
+## 本地运行
+
+部署完整画板请使用[前端仓库的 Compose 配置](https://github.com/pinraft/pinraft#self-host-with-collaboration)。要单独运行服务端，在本仓库使用 Node.js 22.18+ 或 24。
+
+~~~sh
+npm ci
+npm test
+npm start
+~~~
+
+默认监听 127.0.0.1 的 8787 端口。访问 [健康检查](http://127.0.0.1:8787/health) 应返回 ok。持久化目录默认为 ./data。可通过 HOST、PORT、DATA_DIR 和 ORIGIN 配置。Node 的内置 SQLite 模块可能输出实验性提示。
+
+## 共享前请确认
+
+- 适用于小型可信团队。编辑链接允许修改整张画板并管理查看链接。查看链接会发送所有可见页面与原始图片，包括裁剪区域外的像素。撤销无法收回已下载的内容。
+- 快照与更新上限为 16 MiB。请持久化并备份数据目录。面向外部部署时需另行配置 TLS、身份验证、限流和存储配额。服务未内置账户和按用户分配的角色。
+- 画板和服务端应配套升级。alpha.79 保留旧名称 Pinraft，画框颜色模式需要两端使用支持该功能的 main 版本。

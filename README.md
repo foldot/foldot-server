@@ -1,8 +1,14 @@
-# Pinraft Server
+# <img src="docs/foldot.svg" width="40" height="40" alt=""> Foldot Server
 
-A small, single-process collaboration service for the [Pinraft canvas](https://github.com/pinraft/pinraft) and [React SDK](https://github.com/pinraft/pinraft-sdk). WebSocket clients exchange Loro updates. SQLite holds the latest durable snapshot of each room.
+**Unfold your ideas.** The open-source canvas you can build on.
+
+[简体中文](README.zh-CN.md) · [Canvas](https://github.com/pinraft/pinraft) · [Roadmap and licensing](https://github.com/pinraft/pinraft/blob/main/docs/roadmap.md) · MIT · Alpha
+
+A small, single-process collaboration service for the [Foldot canvas](https://github.com/pinraft/pinraft) and [React SDK](https://github.com/pinraft/pinraft-sdk). WebSocket clients exchange Loro updates. SQLite holds the latest durable snapshot of each room.
 
 [Run](#run) · [Deployment](#deployment-boundary) · [Sync](#protocol-v1) · [Persistence](#structured-persistence) · [Room versions](#room-version-history)
+
+The Foldot name appears on main. Released alpha.79 archives retain the earlier Pinraft name. Run matching versions of the editor and server. For color modes build both from main.
 
 ## Run
 
