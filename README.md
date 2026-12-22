@@ -140,3 +140,5 @@ Layout policies use the same entity properties as the client. Frame padding, row
 Named typography is stored as textStyle entities and outgoing textStyle relations. The room checkpoint preserves field-level style edits. Review links carry the displayed text settings without names or references to the style library.
 
 Review links include the prototype viewport dimensions and fixed-layer flags. Presentation scroll positions belong to each viewer and are never written to a room.
+
+Component variant definitions are stored as variantSet entities. Each participating original has a variantSet relationship and an ordered variantValues property. Instances use their existing instanceOf relationships, including across pages. Read-only clients receive resolved shapes without set definitions, variant names or membership edges. Use matching editor and server builds when introducing these fields.

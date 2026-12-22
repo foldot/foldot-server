@@ -666,3 +666,55 @@ test('view links retain viewport and fixed layers while saving original geometry
   assert.equal(view.entities.find((e) => e.id === 'shape:button').properties.fixedOnScroll, true);
   db.close();
 });
+test('variant set definitions and source relations survive geometry updates but stay out of public reviews', () => {
+  const db = new DatabaseSync(':memory:'),
+    store = storage(db),
+    doc = fixture();
+  doc.getMap('variantSets').set('cta', { name: 'Private CTA', axes: ['State', 'Theme'], kind: 'button' });
+  const button = doc.getMap('shapes').get('button');
+  button.set('library', true);
+  button.set('variantSet', 'cta');
+  button.set('variantValues', ['Active', 'Ocean']);
+  const second = doc.getMap('shapes').setContainer('second', new LoroMap());
+  for (const [key, value] of Object.entries(button.toJSON())) second.set(key, value);
+  second.set('variantValues', ['Idle', 'Ocean']);
+  second.set('fill', '#147552');
+  const instance = doc.getMap('shapes').setContainer('instance', new LoroMap());
+  for (const [key, value] of Object.entries(button.toJSON()))
+    if (!['library', 'variantSet', 'variantValues'].includes(key)) instance.set(key, value);
+  instance.set('instanceOf', 'second');
+  instance.set('text', 'Local copy');
+  instance.set('overrides', ['text']);
+  store.write('design', snapshot(doc), doc, true);
+  assert.equal(
+    db
+      .prepare(
+        "select count(*) as n from relations where room='design' and kind='variantSet' and target='variantSet:cta'",
+      )
+      .get().n,
+    2,
+  );
+  const previous = doc.frontiers();
+  second.set('geometry', { x: 80, y: 125, width: 270, height: 100, angle: 0 });
+  store.write('design', snapshot(doc), doc, false, previous);
+  const read = store.read('design').data;
+  assert.deepEqual(toGraph(read), toGraph(project(doc)));
+  assert.deepEqual(read.variantSets, [
+    { id: 'cta', name: 'Private CTA', kind: 'button', axes: ['State', 'Theme'] },
+  ]);
+  const plain = viewPayload(read);
+  assert.doesNotMatch(plain, /Private CTA|variantSet|variantValues|Ocean|instanceOf/);
+  const resolved = JSON.parse(plain).entities.find((v) => v.id === 'shape:instance').properties;
+  assert.equal(resolved.text, 'Local copy');
+  assert.equal(resolved.fill, '#147552');
+  instance.set('instanceOf', 'button');
+  store.write('design', snapshot(doc), doc);
+  assert.equal(store.read('design').data.shapes.find((s) => s.id === 'instance').fill, '#ffffff');
+  const revision = store.read('design').revision;
+  button.set('variantValues', ['Bad']);
+  assert.throws(() => store.write('design', snapshot(doc), doc));
+  assert.equal(store.read('design').revision, revision);
+  assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
+  db.close();
+  doc.free();
+});
