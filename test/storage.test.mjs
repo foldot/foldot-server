@@ -566,3 +566,35 @@ test('view links remove hidden overlay destinations and keep standalone actions'
     action: 'close',
   });
 });
+test('object comment anchors remain normalized through geometry-only updates and stay out of view links', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    doc = fixture();
+  const row = doc.getMap('shapes').setContainer('thread', new LoroMap());
+  for (const [k, v] of Object.entries({
+    kind: 'comment',
+    text: 'Internal note',
+    z: 4,
+    ink: '#111111',
+    fill: '#aaaaaa',
+    size: 16,
+    geometry: { x: 30, y: 40, width: 28, height: 28, angle: 0 },
+    anchor: 'button',
+    pin: { u: 0.3, v: 0.4 },
+  }))
+    row.set(k, v);
+  repo.write('pins', snapshot(doc), doc, true);
+  const old = doc.frontiers();
+  doc.getMap('shapes').get('button').set('geometry', { x: 40, y: 80, width: 200, height: 120, angle: 1 });
+  repo.write('pins', snapshot(doc), doc, false, old);
+  const result = repo.read('pins').data;
+  assert.deepEqual(toGraph(result), toGraph(project(doc)));
+  assert.deepEqual(result.shapes.find((s) => s.kind === 'comment').pin, { u: 0.3, v: 0.4 });
+  assert.equal(
+    db.prepare("SELECT target FROM relations WHERE room='pins' AND kind='anchor'").get().target,
+    'shape:button',
+  );
+  assert.ok(!viewPayload(result).includes('Internal note'));
+  assert.ok(!viewPayload(result).includes('shape:thread'));
+  db.close();
+});
