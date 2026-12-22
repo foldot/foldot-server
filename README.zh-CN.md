@@ -2,13 +2,15 @@
 
 **Unfold your ideas.** The open-source canvas you can build on.
 
-[英文协议与部署说明](README.md) · [完整画板](https://github.com/pinraft/pinraft/blob/main/README.zh-CN.md) · [产品路线与开源边界](https://github.com/pinraft/pinraft/blob/main/docs/roadmap.zh-CN.md)
+已有本地克隆可以用以下命令更新远端地址。 `git remote set-url origin https://github.com/foldot/foldot-server.git`
 
-Foldot 的单进程协作服务使用 WebSocket 同步 Loro 更新，用 SQLite 保存检查点、版本以及 `pinraft.board/1` 的对象、属性和关系。协作后端保持 MIT 开源，完整自托管无需付费组件。
+[英文协议与部署说明](README.md) · [完整画板](https://github.com/foldot/foldot/blob/main/README.zh-CN.md) · [产品路线与开源边界](https://github.com/foldot/foldot/blob/main/docs/roadmap.zh-CN.md)
+
+Foldot 的单进程协作服务使用 WebSocket 同步 Loro 更新，用 SQLite 保存检查点、版本以及 `foldot.board/1` 的对象、属性和关系。协作后端保持 MIT 开源，完整自托管无需付费组件。
 
 ## 本地运行
 
-部署完整画板请使用[前端仓库的 Compose 配置](https://github.com/pinraft/pinraft#self-host-with-collaboration)。要单独运行服务端，在本仓库使用 Node.js 22.18+ 或 24。
+部署完整画板请使用[前端仓库的 Compose 配置](https://github.com/foldot/foldot#self-host-with-collaboration)。要单独运行服务端，在本仓库使用 Node.js 22.18+ 或 24。
 
 ~~~sh
 npm ci
@@ -22,7 +24,7 @@ npm start
 
 - 适用于小型可信团队。编辑链接允许修改整张画板并管理查看链接。查看链接会发送所有可见页面与原始图片，包括裁剪区域外的像素。撤销无法收回已下载的内容。
 - 快照与更新上限为 16 MiB。请持久化并备份数据目录。面向外部部署时需另行配置 TLS、身份验证、限流和存储配额。服务未内置账户和按用户分配的角色。
-- 画板和服务端应配套升级。alpha.79 保留旧名称 Pinraft，画框颜色模式需要两端使用支持该功能的 main 版本。
+- 画板和服务端应配套升级。alpha.79 沿用旧名，画框颜色模式需要两端使用支持该功能的 main 版本。
 
 便签生成的原型沿用画框、文字、按钮和目标关系同步。在线评审与离线演示共用 SDK 的 `reviewDocument` 过滤逻辑，离线演示额外限定为当前页的可见画框。HTML 在本机导出。撤销查看链接无法收回已下载的文件。
 
@@ -34,8 +36,14 @@ npm start
 
 ## 原型变量的持久化
 
-main 沿用 `pinraft.board/1` 和现有 SQLite 表。变量是带名称、初值的 variable 实体。assignVariable、displayVariable、testVariable 分别指向写入、显示和比较的变量。to 和 otherwise 分别指向匹配和不匹配时进入的画框。点击时先写入再判断。
+main 沿用 `foldot.board/1` 和现有 SQLite 表。变量是带名称、初值的 variable 实体。assignVariable、displayVariable、testVariable 分别指向写入、显示和比较的变量。to 和 otherwise 分别指向匹配和不匹配时进入的画框。点击时先写入再判断。
 
 房间存储作者配置的初值和规则。访客的选择仅在各自播放器里生效。在线评审仅带出可见内容引用的变量，替换变量名，保留稳定 ID。初值、赋值和比较内容可读，请避免填写敏感信息。任一目标隐藏后，评审中会移除这条条件跳转。使用前请把三个项目同步升级到 main。
 
 运行 `npm test` 可检查数据库里的对象、关系、快照恢复和无效写入回滚。
+
+## 多步操作和格式升级
+
+多步操作和条件列表各自最多 16 条。第一条继续使用原有关系，后续使用 `assignVariable:1`、`testVariable:1` 等带序号的关系，属性保留运算符、数值、顺序及 all 或 any。变量实体可以保存布尔显示文案。两组列表独立同步，同一列表同时修改时整体合并。查看者和作者试填的数值都留在本机。
+
+升级前先备份数据，保留原来的卷和 Compose 项目名。当前契约为 `foldot.board/1`。旧版 v1 房间在读取时校验，下一次成功写入后更新契约名称。历史版本保留原始内容，读取时转换为当前格式。

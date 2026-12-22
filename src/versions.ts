@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import type { storage } from './store.js';
-import { toGraph } from '../dist/shared/contract.js';
+import { importBoard, contract, toGraph } from '../dist/shared/contract.js';
 
 // Save the validated, committed room graph. A checkpoint is immutable and never
 // replaces the current room or publishes an edit to connected clients.
@@ -16,7 +16,14 @@ export function roomVersions(db: DatabaseSync, store: ReturnType<typeof storage>
   const insert = db.prepare('INSERT INTO versions(room,id,name,time,revision,graph) VALUES(?,?,?,?,?,?)');
   return {
     list: (room: string) => list.all(room),
-    read: (room: string, id: string) => get.get(room, id)?.graph as string | undefined,
+    read(room: string, id: string) {
+      const raw = get.get(room, id)?.graph as string | undefined;
+      if (!raw) return;
+      const graph = JSON.parse(raw);
+      if (graph.contract === contract) return raw;
+      // Preserve the saved version byte-for-byte on disk.
+      return JSON.stringify(toGraph(importBoard(graph, graph.contract?.split('.')[0])));
+    },
     save(room: string, name: string) {
       const state = store.read(room);
       if (!state) throw Error('Unknown room');

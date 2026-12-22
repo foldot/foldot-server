@@ -26,7 +26,10 @@ export function storage(db: DatabaseSync) {
   function read(room: string) {
     const row = head.get(room);
     if (!row) return;
-    if (row.contract !== contract) throw Error('Unknown board contract');
+    // Earlier v1 installations used their original product namespace. Rebuild
+    // using the current tag and validate all normalized entities and edges.
+    if (row.contract !== contract && !/^[a-z][a-z0-9-]{1,39}\.board\/1$/.test(String(row.contract)))
+      throw Error('Unknown board contract');
     const graph: Graph = {
       contract,
       entities: nodes
@@ -73,10 +76,9 @@ export function storage(db: DatabaseSync) {
       if (create) db.prepare('INSERT INTO rooms(id,body) VALUES (?,?)').run(room, body);
       else if (!db.prepare('UPDATE rooms SET body=? WHERE id=?').run(body, room).changes)
         throw Error('Unknown room');
-      db.prepare('INSERT INTO boards VALUES(?,?,1) ON CONFLICT(room) DO UPDATE SET revision=revision+1').run(
-        room,
-        contract,
-      );
+      db.prepare(
+        'INSERT INTO boards VALUES(?,?,1) ON CONFLICT(room) DO UPDATE SET contract=excluded.contract,revision=revision+1',
+      ).run(room, contract);
       if (changed) {
         for (const item of changed)
           if (move.run(item.properties, room, item.id).changes !== 1) throw Error('Missing shape');

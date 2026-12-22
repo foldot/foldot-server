@@ -7,7 +7,7 @@ import { WebSocket } from 'ws';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
 const count = Number(process.argv[2] ?? 2000);
-const dir = process.argv.includes('--disk') ? mkdtempSync(join(tmpdir(), 'pinraft-bench-')) : undefined;
+const dir = process.argv.includes('--disk') ? mkdtempSync(join(tmpdir(), 'foldot-bench-')) : undefined;
 const service = createService(dir ? join(dir, 'bench.db') : ':memory:');
 service.server.listen(0, '127.0.0.1');
 await once(service.server, 'listening');

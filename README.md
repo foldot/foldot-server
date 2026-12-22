@@ -2,17 +2,19 @@
 
 **Unfold your ideas.** The open-source canvas you can build on.
 
-[简体中文](README.zh-CN.md) · [Canvas](https://github.com/pinraft/pinraft) · [Roadmap and licensing](https://github.com/pinraft/pinraft/blob/main/docs/roadmap.md) · MIT · Alpha
+For an earlier clone, update the remote. `git remote set-url origin https://github.com/foldot/foldot-server.git`
 
-A small, single-process collaboration service for the [Foldot canvas](https://github.com/pinraft/pinraft) and [React SDK](https://github.com/pinraft/pinraft-sdk). WebSocket clients exchange Loro updates. SQLite holds the latest durable snapshot of each room.
+[简体中文](README.zh-CN.md) · [Canvas](https://github.com/foldot/foldot) · [Roadmap and licensing](https://github.com/foldot/foldot/blob/main/docs/roadmap.md) · MIT · Alpha
+
+A small, single-process collaboration service for the [Foldot canvas](https://github.com/foldot/foldot) and [React SDK](https://github.com/foldot/foldot-sdk). WebSocket clients exchange Loro updates. SQLite holds the latest durable snapshot of each room.
 
 [Run](#run) · [Deployment](#deployment-boundary) · [Sync](#protocol-v1) · [Persistence](#structured-persistence) · [Room versions](#room-version-history)
 
-The Foldot name appears on main. Released alpha.79 archives retain the earlier Pinraft name. Run matching versions of the editor and server. For color modes and prototype variables build both from main.
+The Foldot name appears on main. Released alpha.79 archives retain the earlier branding. Run matching versions of the editor and server. For color modes and prototype variables build both from main.
 
 ## Run
 
-Use the [web repository’s Compose setup](https://github.com/pinraft/pinraft#self-host-with-collaboration) for the complete product. For a standalone server, download the [.tar.gz release asset](https://github.com/pinraft/pinraft-server/releases) containing dist, package.json and the lockfile. Extract it in a new directory and run `npm ci --omit=dev` followed by `npm start`. GitHub’s automatic source archive requires a build.
+Use the [web repository’s Compose setup](https://github.com/foldot/foldot#self-host-with-collaboration) for the complete product. For a standalone server, download the [.tar.gz release asset](https://github.com/foldot/foldot-server/releases) containing dist, package.json and the lockfile. Extract it in a new directory and run `npm ci --omit=dev` followed by `npm start`. GitHub’s automatic source archive requires a build.
 
 ### Build from source
 
@@ -27,8 +29,8 @@ npm start
 Or use Docker with a persistent volume.
 
 ~~~sh
-docker build -t pinraft-server .
-docker run --rm -p 127.0.0.1:8787:8787 -v pinraft-data:/app/data pinraft-server
+docker build -t foldot-server .
+docker run --rm -p 127.0.0.1:8787:8787 -v foldot-data:/app/data foldot-server
 ~~~
 
 GET /health returns `ok`. The default bind address outside Docker is 127.0.0.1. HOST, PORT, DATA_DIR and ORIGIN override the defaults. The default data directory is ./data. Use the same origin for the web app and API. If a reverse proxy rewrites Host, set ORIGIN to the exact public web origin including scheme and port. Forward WebSocket upgrades for /sync.
@@ -173,7 +175,7 @@ The smart transition is valid for navigation between screens. Its effect, durati
 
 ### Prototype variables
 
-Use matching main builds of all three projects for [Pulp juice bar](https://github.com/pinraft/pinraft/blob/main/examples/pulp.pinraft). The existing `pinraft.board/1` graph stores each definition as a `variable` entity with a name and a text, numeric or Boolean initial value. No extra service or schema migration is required.
+Use matching main builds of all three projects for [Pulp juice bar](https://github.com/foldot/foldot/blob/main/examples/pulp.foldot). The existing `foldot.board/1` graph stores each definition as a `variable` entity with a name and a text, numeric or Boolean initial value. The same tables also support the additional steps below.
 
 | Relationship | Target | Meaning |
 | --- | --- | --- |
@@ -185,3 +187,11 @@ Use matching main builds of all three projects for [Pulp juice bar](https://gith
 A room stores the author's rules and defaults. Individual playback choices stay in the viewer. Live review includes only definitions used by visible content, replaces variable names with neutral labels and retains IDs for continuity. Defaults and action values remain readable. A hidden branch target removes the conditional link from review. Keep confidential data out of prototypes.
 
 Run `npm test` to check the SQL rows, both paths, checkpoint recovery and rollback on invalid references or types.
+
+### Ordered action storage
+
+Use matching main builds of [Foldot Canvas](https://github.com/foldot/foldot) and [Foldot SDK](https://github.com/foldot/foldot-sdk). The first references retain their original slots. Each additional action or test uses an indexed relation such as `assignVariable:1` or `testVariable:1`. Operators, comparison values, the order of the remaining steps and the all/any choice stay on the shape. Variable entities can hold custom Boolean labels. Each list has a maximum of 16 entries. The service validates every operand and reference before committing the graph and snapshot together. The two lists merge independently. Concurrent changes to the same list resolve as a whole.
+
+### Upgrading an existing room
+
+Back up the data directory and retain the existing volume and Compose project name. The current contract is `foldot.board/1`. The server validates earlier v1 rows on read and updates their contract tag on the next successful write. Existing saved versions keep their immutable source bytes. Reads return a normalized graph. Editor-only test values and viewer choices never enter the database.

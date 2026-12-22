@@ -1,5 +1,5 @@
 {
-  "name": "pinraft-server",
+  "name": "foldot-server",
   "version": "0.1.0-alpha.79",
   "private": true,
   "type": "module",
@@ -8,7 +8,7 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "build": "tsc --target es2023 --module esnext --moduleResolution bundler --strict --skipLibCheck --declaration --outDir dist/shared node_modules/@pinraft/react/src/contract.ts && tsc",
+    "build": "tsc --target es2023 --module esnext --moduleResolution bundler --strict --skipLibCheck --declaration --outDir dist/shared node_modules/@foldot/react/src/contract.ts && tsc",
     "start": "node dist/main.js",
     "test": "npm run build && node --test test/*.test.mjs"
   },
@@ -17,7 +17,7 @@
     "ws": "8.23.4"
   },
   "devDependencies": {
-    "@pinraft/react": "https://codeload.github.com/pinraft/pinraft-sdk/tar.gz/cb91ef1fe111bfdf98fc2143ddc42bc8b244aa3e",
+    "@foldot/react": "https://codeload.github.com/foldot/foldot-sdk/tar.gz/f419aa44c5045d99a5c10716415c16a15618d5ec",
     "@types/node": "22.20.8",
     "@types/ws": "8.18.2",
     "typescript": "5.9.3"

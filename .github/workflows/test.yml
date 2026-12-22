@@ -15,4 +15,4 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
-      - run: docker build -t pinraft-server:test .
+      - run: docker build -t foldot-server:test .

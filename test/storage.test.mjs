@@ -974,3 +974,128 @@ test('prototype values, assignments and both conditional paths round-trip togeth
   assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
   db.close();
 });
+
+test('multi-step prototype writes persist with queryable binding slots across moves, reorders and invalid edits', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    doc = fixture();
+  const shapes = doc.getMap('shapes'),
+    button = shapes.get('button');
+  const other = shapes.setContainer('other', new LoroMap());
+  for (const [k, v] of Object.entries(shapes.get('frame').toJSON())) other.set(k, v);
+  for (const [id, initial] of [
+    ['seats', 0],
+    ['ticket', false],
+    ['guest', 'New'],
+  ]) {
+    const v = doc.getMap('variables').ensureMergeableMap(id);
+    v.set('name', id.toUpperCase());
+    v.set('initial', initial);
+  }
+  const assignment = {
+    variable: 'seats',
+    op: 'set',
+    value: 1,
+    then: [
+      { variable: 'ticket', op: 'toggle' },
+      { variable: 'seats', op: 'add', value: 1 },
+    ],
+  };
+  const condition = {
+    variable: 'ticket',
+    op: 'eq',
+    value: true,
+    otherwise: 'other',
+    match: 'any',
+    tests: [
+      { variable: 'seats', op: 'gte', value: 2 },
+      { variable: 'guest', op: 'eq', value: 'New' },
+    ],
+  };
+  button.set('assignment', assignment);
+  button.set('condition', condition);
+  repo.write('passes', snapshot(doc), doc, true);
+  const edges = () =>
+    Object.fromEntries(
+      db
+        .prepare("select kind,target from relations where source='shape:button'")
+        .all()
+        .map((row) => [row.kind, row.target]),
+    );
+  assert.equal(edges()['assignVariable:1'], 'variable:ticket');
+  assert.equal(edges()['assignVariable:2'], 'variable:seats');
+  assert.equal(edges()['testVariable:2'], 'variable:guest');
+  const raw = JSON.parse(
+    db.prepare("select properties from entities where id='shape:button'").get().properties,
+  );
+  assert.doesNotMatch(JSON.stringify(raw), /ticket|seats|guest|other/);
+  assert.equal(raw.condition.match, 'any');
+  const previous = doc.frontiers();
+  button.set('geometry', { x: 120, y: 20, width: 160, height: 80, angle: 0 });
+  repo.write('passes', snapshot(doc), doc, false, previous);
+  const swapped = { ...assignment, then: [...assignment.then].reverse() };
+  button.set('assignment', swapped);
+  const good = snapshot(doc);
+  repo.write('passes', good, doc);
+  assert.equal(edges()['assignVariable:1'], 'variable:seats');
+  assert.equal(edges()['assignVariable:2'], 'variable:ticket');
+  assert.deepEqual(toGraph(repo.read('passes').data), toGraph(project(doc)));
+  const restored = new LoroDoc();
+  restored.import(repo.load('passes'));
+  assert.deepEqual(toGraph(project(restored)), toGraph(project(doc)));
+  for (const patch of [
+    { match: 'none' },
+    { tests: [] },
+    { tests: [{ variable: 'ticket', op: 'eq', value: 'true' }] },
+    { tests: [{ variable: 'unknown', op: 'eq', value: true }] },
+  ]) {
+    button.set('condition', { ...condition, ...patch });
+    assert.throws(() => repo.write('passes', snapshot(doc), doc));
+  }
+  button.set('condition', condition);
+  button.set('assignment', { ...assignment, then: [{ variable: 'ticket', op: 'add', value: 1 }] });
+  assert.throws(() => repo.write('passes', snapshot(doc), doc));
+  assert.equal(repo.read('passes').revision, 3);
+  assert.deepEqual(repo.load('passes'), good);
+  button.set('assignment', { variable: 'seats', op: 'add', value: 2 });
+  button.set('condition', { variable: 'ticket', op: 'eq', value: true, otherwise: 'other' });
+  repo.write('passes', snapshot(doc), doc);
+  assert.equal(edges()['assignVariable:1'], undefined);
+  assert.equal(edges()['testVariable:2'], undefined);
+  assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
+  assert.deepEqual(toGraph(repo.read('passes').data), toGraph(project(doc)));
+  db.close();
+  doc.free();
+  restored.free();
+});
+
+test('v1 rooms and immutable checkpoints read under the current contract without losing IDs or history', async () => {
+  const { roomVersions } = await import('../dist/versions.js');
+  const db = new DatabaseSync(':memory:'),
+    store = storage(db),
+    doc = fixture();
+  const body = snapshot(doc);
+  store.write('desk', body, doc, true);
+  const versions = roomVersions(db, store);
+  const saved = versions.save('desk', 'Before upgrade');
+  const original = JSON.parse(versions.read('desk', saved.id));
+  const previous = JSON.stringify({ ...original, contract: 'studio.board/1' });
+  db.prepare('update boards set contract=?').run('studio.board/1');
+  db.prepare('update versions set graph=?').run(previous);
+  assert.deepEqual(JSON.parse(versions.read('desk', saved.id)), original);
+  assert.equal(db.prepare('select graph from versions').get().graph, previous);
+  assert.deepEqual(store.load('desk'), body);
+  assert.equal(store.read('desk').revision, 1);
+  assert.deepEqual(toGraph(store.read('desk').data), original);
+  const from = doc.frontiers();
+  doc.getMap('shapes').get('button').set('geometry', { x: 7, y: 8, width: 70, height: 30, angle: 0 });
+  store.write('desk', snapshot(doc), doc, false, from);
+  assert.equal(db.prepare('select contract from boards').get().contract, 'foldot.board/1');
+  assert.equal(store.read('desk').revision, 2);
+  assert.deepEqual(JSON.parse(versions.read('desk', saved.id)), original);
+  db.prepare('update boards set contract=?').run('studio.board/2');
+  assert.throws(() => store.read('desk'), /Unknown board contract/);
+  assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
+  db.close();
+  doc.free();
+});

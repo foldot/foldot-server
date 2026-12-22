@@ -58,7 +58,7 @@ test('reject invalid documents, unrecognized origins and unknown rooms', async (
   assert.equal((await once(ws, 'close'))[0], 1008);
 });
 test('commits broadcast in the same room and survive restart', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'pinraft-')),
+  const dir = mkdtempSync(join(tmpdir(), 'foldot-')),
     file = join(dir, 'rooms.db');
   let app = await listen(file);
   t.after(async () => {
@@ -150,7 +150,7 @@ test('viewer links receive projected state, update live and can be revoked', asy
   assert.notEqual((await (await manage('enable')).json()).view, view);
 });
 test('a review link survives service restart, stays read-only and never changes the room', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'pinraft-review-')),
+  const dir = mkdtempSync(join(tmpdir(), 'foldot-review-')),
     file = join(dir, 'room.db');
   let app = await listen(file);
   t.after(async () => {
@@ -171,7 +171,7 @@ test('a review link survives service restart, stays read-only and never changes 
   await once(viewer, 'open');
   const first = once(viewer, 'message', { signal: AbortSignal.timeout(3000) });
   viewer.send('view:' + view);
-  assert.equal(JSON.parse((await first)[0]).contract, 'pinraft.board/1');
+  assert.equal(JSON.parse((await first)[0]).contract, 'foldot.board/1');
   const closed = once(viewer, 'close', { signal: AbortSignal.timeout(3000) });
   const other = seed();
   other.getMap('meta').set('title', 'Not accepted');
@@ -208,7 +208,7 @@ test('viewport broadcasts replay to late editors in the same room and end on dis
   assert.deepEqual(JSON.parse((await stopped)[0]), { id: event.id, cursor: null });
 });
 test('shared versions preserve committed state, are room-specific and survive restart', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'pinraft-versions-')),
+  const dir = mkdtempSync(join(tmpdir(), 'foldot-versions-')),
     file = join(dir, 'db');
   let app = await listen(file);
   t.after(async () => {
