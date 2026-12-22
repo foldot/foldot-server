@@ -652,3 +652,17 @@ test('typography is a reusable typed entity and review links flatten the effecti
   assert.equal(repo.read('design').data.shapes.find((s) => s.id === 'button').size, 42);
   db.close();
 });
+test('view links retain viewport and fixed layers while saving original geometry', () => {
+  const d = fixture(),
+    db = new DatabaseSync(':memory:'),
+    repo = storage(db);
+  d.getMap('shapes').get('frame').set('viewportHeight', 70);
+  d.getMap('shapes').get('button').set('fixedOnScroll', true);
+  repo.write('scroll', snapshot(d), d, true);
+  const view = JSON.parse(viewPayload(repo.read('scroll').data));
+  const frame = view.entities.find((e) => e.id === 'shape:frame').properties;
+  assert.equal(frame.height, 100);
+  assert.equal(frame.viewportHeight, 70);
+  assert.equal(view.entities.find((e) => e.id === 'shape:button').properties.fixedOnScroll, true);
+  db.close();
+});

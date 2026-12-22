@@ -138,3 +138,5 @@ Object comments use an `anchor` relation and a normalized `pin` property on the 
 Layout policies use the same entity properties as the client. Frame padding, row gaps and per-axis sizing are stored separately from the geometry register. The database keeps intrinsic dimensions so the editor can reflow a nested frame without overwriting its fixed dimensions.
 
 Named typography is stored as textStyle entities and outgoing textStyle relations. The room checkpoint preserves field-level style edits. Review links carry the displayed text settings without names or references to the style library.
+
+Review links include the prototype viewport dimensions and fixed-layer flags. Presentation scroll positions belong to each viewer and are never written to a room.
