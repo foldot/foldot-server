@@ -18,9 +18,13 @@ On main, an optional numeric `bend` property on a wire records a user-adjusted c
 
 The same wire can persist a hex stroke color, weight, dash pattern and one of three arrowhead modes. The validator rejects unknown patterns and arrowhead values before committing a checkpoint. [SDK fields](https://github.com/foldot/foldot-sdk#wire-styling-and-keyboard-access)
 
+## Connect anywhere on a shape
+
+On main, either wire endpoint can store a local position as `{u, v}` in its existing `fromPort` or `toPort` property. The validator accepts only two finite numbers from 0 to 1. Named side strings and omitted properties retain their meaning. Each end merges independently, with both coordinates stored together. SQLite and binary checkpoints keep the same from and to relationships. Upgrade the SDK, server and editor together before exchanging custom positions.
+
 ## Connect from a side
 
-On main, the optional wire properties `fromPort` and `toPort` store local side names. Allowed values are top, right, bottom and left. The existing from and to relations still identify the objects. The editor computes the visible attachments from the projected scene. SQLite stores only the side choice, so moving a card requires no wire update. Invalid side names and side properties on non-wire objects fail validation. Upgrade all components together before sharing pinned wires.
+On main, the optional wire properties `fromPort` and `toPort` store local side names. The side names are top, right, bottom and left. The existing from and to relations still identify the objects. The editor computes the visible attachments from the projected scene. SQLite stores only the side choice, so moving a card requires no wire update. Invalid side names and side properties on non-wire objects fail validation. Upgrade all components together before sharing pinned wires.
 
 ## Automatic connector routing
 

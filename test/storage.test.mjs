@@ -1215,12 +1215,29 @@ test('waypoints and label distance persist as wire properties with atomic rollba
     ['autoRoute', 'yes'],
     ['fromPort', 'north'],
     ['toPort', {}],
+    ['toPort', { u: 1, v: 1.2 }],
+    ['fromPort', { u: 0, v: -0.2 }],
+    ['fromPort', { u: '0', v: 0.1 }],
+    ['fromPort', { u: 0, v: 0.25, side: 'top' }],
   ]) {
     link.set(key, bad);
     assert.throws(() => store.write('map', snapshot(doc), doc));
     assert.deepEqual(store.load('map'), good);
     link.set(key, expected[key]);
   }
+  const edited = doc.frontiers();
+  link.set('fromPort', { u: 0.24, v: 1 });
+  link.set('toPort', { u: 0, v: 0.33 });
+  store.write('map', snapshot(doc), doc, false, edited);
+  const updated = toGraph(store.read('map').data);
+  const ports = updated.entities.find((e) => e.id === 'shape:route').properties;
+  assert.deepEqual(ports.fromPort, { u: 0.24, v: 1 });
+  assert.deepEqual(ports.toPort, { u: 0, v: 0.33 });
+  assert.deepEqual(updated.relations, graph.relations);
+  const restored = new LoroDoc();
+  restored.import(store.load('map'));
+  assert.deepEqual(toGraph(project(restored)), updated);
+  restored.free();
   const start = doc.frontiers();
   link.delete('waypoints');
   link.delete('labelPercent');
@@ -1229,7 +1246,7 @@ test('waypoints and label distance persist as wire properties with atomic rollba
   link.delete('autoRoute');
   store.write('map', snapshot(doc), doc, false, start);
   const after = store.read('map');
-  assert.equal(after.revision, 2);
+  assert.equal(after.revision, 3);
   assert.deepEqual(toGraph(after.data).relations, graph.relations);
   const wire = after.data.shapes.find((s) => s.id === 'route');
   assert.equal(wire.waypoints, undefined);
