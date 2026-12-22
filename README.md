@@ -12,6 +12,12 @@ A small, single-process collaboration service for the [Foldot canvas](https://gi
 
 Use [Foldot Server alpha.80](https://github.com/foldot/foldot-server/releases/tag/v0.1.0-alpha.80) with the matching editor and SDK, or build all three from main. Back up the data directory before upgrading. Earlier release archives keep their original names.
 
+## Update from notes
+
+On main, generated frames store a `sourceNote` relation to a note on the same page. Other frames in the same set point to its entry frame through `storyRoot`. The two links use the existing SQLite relations table. Text, button and accent layers can carry a `storySlot` property with the role and last generated value. This lets the editor preserve a hand-written label when notes change. The server validates links, roles, value types and bounds as part of the shared `foldot.board/1` contract.
+
+Deleting a source clears the relation and leaves the screen intact. Full snapshots and editable boards contain the authoring links and baseline values. The view projection omits these fields, but visible notes are still reviewable. Older readers including alpha.80 predate the optional fields. Use matching builds. [SDK example](https://github.com/foldot/foldot-sdk#update-from-notes)
+
 ## Diagram bends
 
 On main, an optional numeric `bend` property on a wire records a user-adjusted curve. The accepted range is −10000 to 10000 board units. A missing value enables automatic routing. The existing `from` and `to` relations determine the endpoints. SQLite persists the property and snapshot together. Clients derive the ports, curve and label position. Update clients and server together before saving a bend. Older readers can reject this property.

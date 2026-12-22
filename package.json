@@ -17,7 +17,7 @@
     "ws": "8.23.4"
   },
   "devDependencies": {
-    "@foldot/react": "https://codeload.github.com/foldot/foldot-sdk/tar.gz/5de976f44961d3c236afe38416d8f1eb78011c6b",
+    "@foldot/react": "https://codeload.github.com/foldot/foldot-sdk/tar.gz/e2ddbd5301fbfca7f2f805a4ee37cf8cbf5b358d",
     "@types/node": "22.20.8",
     "@types/ws": "8.18.2",
     "typescript": "5.9.3"
