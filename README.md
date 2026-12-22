@@ -18,6 +18,10 @@ On main, an optional numeric `bend` property on a wire records a user-adjusted c
 
 The same wire can persist a hex stroke color, weight, dash pattern and one of three arrowhead modes. The validator rejects unknown patterns and arrowhead values before committing a checkpoint. [SDK fields](https://github.com/foldot/foldot-sdk#wire-styling-and-keyboard-access)
 
+## Automatic connector routing
+
+On main, an optional Boolean `autoRoute` on a wire is stored with its other properties. The SDK recomputes detours from visible objects. Moving a card changes its own geometry without writing generated corners or extra relations to the wire. The server validates the property for snapshots, updates and SQLite reads. Use matching main builds, including for live reviews. Alpha.80 predates this property.
+
 ## Waypoints and labels
 
 Matching main builds accept two optional wire properties. `waypoints` holds 1–32 ordered pairs of finite board offsets from the attachment midpoint. `labelPercent` is an integer from 5 to 95. Deleting these properties restores the default layout. They use the existing entity row, checkpoint and review projection. Endpoint relations do not change. Concurrent edits to the list resolve as a single property. Older builds including alpha.80 reject these fields. Back up the data directory before updating all three components.
