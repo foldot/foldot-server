@@ -1,41 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
-import { foldedTopics, descendants, toGraph, type DocumentData } from '../dist/shared/contract.js';
+import { reviewDocument, toGraph, type DocumentData } from '../dist/shared/contract.js';
 
-// The viewer receives a current-state projection, never a collaboration checkpoint.
+// Send only the current projection, never a collaboration checkpoint.
 export function viewPayload(data: DocumentData) {
-  const hidden = descendants(
-    data.shapes,
-    data.shapes.filter((s) => s.hidden || s.kind === 'comment').map((s) => s.id),
-  );
-  for (const id of foldedTopics(data.shapes)) hidden.add(id);
-  const shapes = data.shapes
-    .filter((s) => !hidden.has(s.id) && !(s.kind === 'wire' && (hidden.has(s.from!) || hidden.has(s.to!))))
-    .map((s) => ({
-      ...s,
-      to: s.to && hidden.has(s.to) ? undefined : s.to,
-      interaction: s.to && hidden.has(s.to) ? undefined : s.interaction,
-      instanceOf: undefined,
-      overrides: undefined,
-      style: undefined,
-      colorMode: undefined,
-      textStyle: undefined,
-      variantSet: undefined,
-      variantValues: undefined,
-      library: undefined,
-      props: undefined,
-      component: undefined,
-    }));
-  return JSON.stringify(
-    toGraph({
-      ...data,
-      styles: undefined,
-      colorModes: undefined,
-      textStyles: undefined,
-      variantSets: undefined,
-      shapes,
-    }),
-  );
+  return JSON.stringify(toGraph(reviewDocument(data)));
 }
 export function viewLinks(db: DatabaseSync) {
   db.exec(

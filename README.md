@@ -154,3 +154,7 @@ Component variant definitions are stored as variantSet entities. Each participat
 ### Color modes on main
 
 A colorMode entity stores per-color values keyed by style ID. A frame's colorMode relation selects the nearest palette for its descendants. Mode values occupy separate entries in the checkpoint, so independent changes can merge. SQLite stores the effective object colors alongside the mode entities. View links omit palette definitions and use the resolved colors. Back up the database before upgrading. Keep editing clients and the server on compatible builds.
+
+### Offline handoff on main
+
+Generated prototypes sync as ordinary frames, text, buttons and destination relations. The server and offline player export share the SDK's `reviewDocument` filter. Live views include visible content on all pages. The offline presentation exporter restricts that further to visible frames on the active page. It runs in the client and never sends an export to the server. Revoking a review link cannot recall a downloaded file.
