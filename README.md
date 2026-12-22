@@ -162,3 +162,7 @@ Generated prototypes sync as ordinary frames, text, buttons and destination rela
 ### Prototype flow starts on main
 
 A frame's optional `flowName` is a single-line property stored on the frame entity. Existing `to` relations determine reachability. Hidden starts are excluded from live review. A flow shortcut changes the viewer's opening frame while the same view token still grants access to all visible pages. Revoking that token disables every shortcut. Offline single-flow presentations are filtered by the client. Update the server and editor together before using named flows.
+
+### Prototype transition data
+
+The interaction property can carry the effect, duration and easing of a navigate, overlay or swap action. The existing `to` relation remains the single destination. Unsupported settings are rejected before updating SQLite. When a target is hidden, the review omits both the destination and its interaction. Animation state is local to each viewer. Use matching main builds of the server and editor before saving transitions.

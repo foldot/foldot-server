@@ -867,3 +867,26 @@ test('named flow starts persist on frames, travel to live reviews and reject inv
   d.free();
   db.close();
 });
+test('animated prototype links retain a single destination and hide settings for a hidden target', () => {
+  const d = fixture(),
+    db = new DatabaseSync(':memory:'),
+    store = storage(db);
+  const button = d.getMap('shapes').get('button');
+  const transition = { effect: 'move-up', duration: 300, easing: 'ease-out' };
+  const action = { action: 'navigate', transition };
+  button.delete('parent');
+  button.set('interaction', action);
+  store.write('intro', snapshot(d), d, true);
+  const projected = () => store.read('intro').data;
+  assert.deepEqual(projected().shapes.find((s) => s.id === 'button').interaction, action);
+  assert.equal(db.prepare("select count(*) as n from relations where kind='to'").get().n, 1);
+  assert.match(viewPayload(projected()), /move-up/);
+  d.getMap('shapes').get('frame').set('hidden', true);
+  store.write('intro', snapshot(d), d);
+  assert.doesNotMatch(viewPayload(projected()), /interaction|move-up/);
+  button.set('interaction', { action: 'navigate', transition: { ...transition, duration: 0 } });
+  assert.throws(() => store.write('intro', snapshot(d), d));
+  assert.equal(store.read('intro').revision, 2);
+  db.close();
+  d.free();
+});
