@@ -767,3 +767,38 @@ test('independent variant axes merge into a single stored instance relationship 
   for (const d of [doc, left, right, restored]) d.free();
   db.close();
 });
+test('color mode relationships survive SQLite reload and view links disclose only the effective colors', () => {
+  const d = fixture(),
+    db = new DatabaseSync(':memory:'),
+    store = storage(db);
+  d.getMap('styles').set('brand', { name: 'Primary', fill: '#ff33aa' });
+  const button = d.getMap('shapes').get('button');
+  button.set('style', 'brand');
+  const mode = d.getMap('colorModes').ensureMergeableMap('night');
+  mode.set('name', 'Private midnight');
+  const values = mode.ensureMergeableMap('values');
+  values.set('brand', '#aabbcc');
+  d.getMap('shapes').get('frame').set('colorMode', 'night');
+  store.write('design', snapshot(d), d, true);
+  const data = store.read('design').data;
+  assert.equal(data.shapes.find((s) => s.id === 'button').fill, '#aabbcc');
+  assert.deepEqual(toGraph(project(d)), toGraph(data));
+  assert.equal(
+    db.prepare("select target from relations where kind='colorMode'").get().target,
+    'colorMode:night',
+  );
+  const payload = viewPayload(data);
+  assert.doesNotMatch(payload, /Private midnight|#ff33aa|colorMode|Primary/);
+  assert.match(payload, /#aabbcc/);
+  values.set('brand', '#006677');
+  store.write('design', snapshot(d), d);
+  const fresh = new LoroDoc();
+  fresh.import(store.load('design'));
+  assert.deepEqual(toGraph(project(fresh)), toGraph(store.read('design').data));
+  values.set('brand', 'broken');
+  assert.throws(() => store.write('design', snapshot(d), d));
+  assert.equal(store.read('design').revision, 2);
+  db.close();
+  fresh.free();
+  d.free();
+});

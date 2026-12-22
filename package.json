@@ -17,7 +17,7 @@
     "ws": "8.23.4"
   },
   "devDependencies": {
-    "@pinraft/react": "https://codeload.github.com/pinraft/pinraft-sdk/tar.gz/c9698368005f82869fdf1538c46b562ddb170377",
+    "@pinraft/react": "https://codeload.github.com/pinraft/pinraft-sdk/tar.gz/9e4fcd31c3ec469ef63113a49dfcf12809c92864",
     "@types/node": "22.20.8",
     "@types/ws": "8.18.2",
     "typescript": "5.9.3"

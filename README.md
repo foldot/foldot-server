@@ -144,3 +144,7 @@ Review links include the prototype viewport dimensions and fixed-layer flags. Pr
 Component variant definitions are stored as variantSet entities. Each participating original has a variantSet relationship and an ordered variantValues property. Instances use their existing instanceOf relationships, including across pages. Read-only clients receive resolved shapes without set definitions, variant names or membership edges. Use matching editor and server builds when introducing these fields.
 
 **Variant sync in alpha.79.** Property picks merge independently in the binary checkpoint. SQLite and the read-only payload expose only the resolved result. One editable instance points to one source via instanceOf, even when separate clients changed different properties. Upgrade editors and server together. Existing alpha.78 files can be opened without migration. Keep a database backup before upgrading a shared server.
+
+### Color modes on main
+
+A colorMode entity stores per-color values keyed by style ID. A frame's colorMode relation selects the nearest palette for its descendants. Mode values occupy separate entries in the checkpoint, so independent changes can merge. SQLite stores the effective object colors alongside the mode entities. View links omit palette definitions and use the resolved colors. Back up the database before upgrading. Keep editing clients and the server on compatible builds.

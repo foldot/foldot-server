@@ -18,6 +18,7 @@ export function viewPayload(data: DocumentData) {
       instanceOf: undefined,
       overrides: undefined,
       style: undefined,
+      colorMode: undefined,
       textStyle: undefined,
       variantSet: undefined,
       variantValues: undefined,
@@ -26,7 +27,14 @@ export function viewPayload(data: DocumentData) {
       component: undefined,
     }));
   return JSON.stringify(
-    toGraph({ ...data, styles: undefined, textStyles: undefined, variantSets: undefined, shapes }),
+    toGraph({
+      ...data,
+      styles: undefined,
+      colorModes: undefined,
+      textStyles: undefined,
+      variantSets: undefined,
+      shapes,
+    }),
   );
 }
 export function viewLinks(db: DatabaseSync) {
