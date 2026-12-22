@@ -18,10 +18,11 @@ export function viewPayload(data: DocumentData) {
       instanceOf: undefined,
       overrides: undefined,
       style: undefined,
+      textStyle: undefined,
       props: undefined,
       component: undefined,
     }));
-  return JSON.stringify(toGraph({ ...data, styles: undefined, shapes }));
+  return JSON.stringify(toGraph({ ...data, styles: undefined, textStyles: undefined, shapes }));
 }
 export function viewLinks(db: DatabaseSync) {
   db.exec(

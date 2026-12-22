@@ -619,3 +619,36 @@ test('auto layout sizing and padding survive geometry updates without flattening
   assert.equal(result.shapes.find((s) => s.id === 'button').sizingX, 'fill');
   db.close();
 });
+test('typography is a reusable typed entity and review links flatten the effective values', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    doc = fixture();
+  const style = doc.getMap('textStyles').ensureMergeableMap('title');
+  for (const [k, v] of Object.entries({
+    name: 'Private headlines',
+    size: 32,
+    font: 'Georgia',
+    bold: true,
+    lineHeight: 1.4,
+    letterSpacing: 0.01,
+  }))
+    style.set(k, v);
+  doc.getMap('shapes').get('button').set('textStyle', 'title');
+  repo.write('design', snapshot(doc), doc, true);
+  const data = repo.read('design').data;
+  assert.equal(data.shapes.find((s) => s.id === 'button').size, 32);
+  assert.equal(
+    db.prepare("SELECT target FROM relations WHERE room='design' AND kind='textStyle'").get().target,
+    'textStyle:title',
+  );
+  assert.equal(data.textStyles[0].name, 'Private headlines');
+  const payload = viewPayload(data);
+  assert.equal(payload.includes('Private headlines'), false);
+  assert.equal(payload.includes('textStyle:title'), false);
+  assert.equal(JSON.parse(payload).entities.find((e) => e.id === 'shape:button').properties.font, 'Georgia');
+  style.set('size', 42);
+  repo.write('design', snapshot(doc), doc);
+  assert.deepEqual(toGraph(repo.read('design').data), toGraph(project(doc)));
+  assert.equal(repo.read('design').data.shapes.find((s) => s.id === 'button').size, 42);
+  db.close();
+});
