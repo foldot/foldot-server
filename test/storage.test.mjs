@@ -924,3 +924,53 @@ test('smart links and names persist, retract hidden matches and reject invalid o
   d.free();
   copy.free();
 });
+
+test('prototype values, assignments and both conditional paths round-trip together or fail atomically', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    doc = fixture();
+  const shapes = doc.getMap('shapes'),
+    other = shapes.setContainer('other', new LoroMap());
+  for (const [k, v] of Object.entries(shapes.get('frame').toJSON())) other.set(k, v);
+  const variable = doc.getMap('variables').ensureMergeableMap('count');
+  variable.set('name', 'Tickets');
+  variable.set('initial', 1);
+  const button = shapes.get('button');
+  button.set('displayVariable', 'count');
+  button.set('assignment', { variable: 'count', op: 'add', value: 1 });
+  const branch = { variable: 'count', op: 'gt', value: 2, otherwise: 'other' };
+  button.set('condition', branch);
+  const original = snapshot(doc);
+  repo.write('cart', original, doc, true);
+  assert.deepEqual(toGraph(repo.read('cart').data), toGraph(project(doc)));
+  const restored = new LoroDoc();
+  restored.import(repo.load('cart'));
+  assert.deepEqual(toGraph(project(restored)), toGraph(project(doc)));
+  const links = db.prepare("select kind,target from relations where source='shape:button'").all();
+  for (const kind of ['testVariable', 'assignVariable', 'displayVariable'])
+    assert.equal(links.find((r) => r.kind === kind)?.target, 'variable:count');
+  assert.equal(links.find((r) => r.kind === 'otherwise')?.target, 'shape:other');
+  assert.equal(links.find((r) => r.kind === 'to')?.target, 'shape:frame');
+  const before = doc.frontiers();
+  button.set('geometry', { x: 80, y: 125, width: 270, height: 100, angle: 0 });
+  const moved = snapshot(doc);
+  repo.write('cart', moved, doc, false, before);
+  assert.deepEqual(toGraph(repo.read('cart').data), toGraph(project(doc)));
+  for (const patch of [
+    { variable: 'missing' },
+    { value: '2' },
+    { otherwise: 'button' },
+    { otherwise: 'frame' },
+    { op: 'run' },
+  ]) {
+    button.set('condition', { ...branch, ...patch });
+    assert.throws(() => repo.write('cart', snapshot(doc), doc));
+  }
+  button.set('condition', branch);
+  variable.set('initial', false);
+  assert.throws(() => repo.write('cart', snapshot(doc), doc));
+  assert.equal(repo.read('cart').revision, 2);
+  assert.deepEqual(repo.load('cart'), moved);
+  assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
+  db.close();
+});

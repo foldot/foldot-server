@@ -57,6 +57,9 @@ export function storage(db: DatabaseSync) {
         row = lookup.get(room, id);
       if (!row || row.type === 'wire') return;
       const properties = { ...JSON.parse(String(row.properties)), ...geometry };
+      // A variable action spans the object row and its relation rows. Validate
+      // the complete graph instead of treating its partial properties as a shape.
+      if (properties.assignment || properties.condition) return;
       validate({ version: 1, title: '', shapes: [{ ...properties, id: path[1], kind: row.type }] });
       result.push({ id, properties: JSON.stringify(properties) });
     }
