@@ -890,3 +890,37 @@ test('animated prototype links retain a single destination and hide settings for
   db.close();
   d.free();
 });
+test('smart links and names persist, retract hidden matches and reject invalid overlay effects', () => {
+  const d = fixture(),
+    db = new DatabaseSync(':memory:'),
+    store = storage(db);
+  const shapes = d.getMap('shapes'),
+    button = shapes.get('button');
+  const dest = shapes.setContainer('target', new LoroMap());
+  for (const [k, v] of Object.entries(shapes.get('frame').toJSON())) dest.set(k, v);
+  const part = shapes.setContainer('copy', new LoroMap());
+  for (const [k, v] of Object.entries(button.toJSON())) if (k !== 'to') part.set(k, v);
+  part.set('parent', 'target');
+  part.set('name', 'Checkout');
+  button.set('name', 'Checkout');
+  button.set('to', 'target');
+  const transition = { effect: 'smart', duration: 425, easing: 'linear' };
+  button.set('interaction', { action: 'navigate', transition });
+  store.write('design', snapshot(d), d, true);
+  const stored = () => store.read('design').data;
+  assert.deepEqual(stored().shapes.find((s) => s.id === 'button').interaction.transition, transition);
+  assert.equal(stored().shapes.filter((s) => s.name === 'Checkout').length, 2);
+  assert.match(viewPayload(stored()), /smart/);
+  const copy = new LoroDoc();
+  copy.import(store.load('design'));
+  assert.deepEqual(toGraph(project(copy)), toGraph(stored()));
+  dest.set('hidden', true);
+  store.write('design', snapshot(d), d);
+  assert.doesNotMatch(viewPayload(stored()), /smart|shape:copy/);
+  button.set('interaction', { action: 'swap', transition });
+  assert.throws(() => store.write('design', snapshot(d), d));
+  assert.equal(store.read('design').revision, 2);
+  db.close();
+  d.free();
+  copy.free();
+});
