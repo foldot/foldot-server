@@ -12,6 +12,12 @@ A small, single-process collaboration service for the [Foldot canvas](https://gi
 
 Use [Foldot Server alpha.80](https://github.com/foldot/foldot-server/releases/tag/v0.1.0-alpha.80) with the matching editor and SDK, or build all three from main. Back up the data directory before upgrading. Earlier release archives keep their original names.
 
+## Review design layers
+
+On main, a linked copy can carry an optional `designChange` property. A value of `moved` preserves its current geometry until its new parent is accepted. A value of `removed` records a source deletion after the instance reference has been cleared. The server validates these markers, stores them with the entity and omits them from the review projection. Applying an edit batch uses the existing snapshot and graph transaction.
+
+Upgrade SDK, Canvas and Server together before sharing boards with pending changes. The contract remains `foldot.board/1`. Earlier builds cannot read the new optional property. [Editor workflow](https://github.com/foldot/foldot/blob/main/docs/guide.md#review-design-layers) · [SDK integration](https://github.com/foldot/foldot-sdk#review-design-layers)
+
 ## Follow screen layout
 
 On main, linked screens use the existing `instanceOf` relation and an optional `layoutLink` object on the instance. Its numeric keys are local overrides for `x`, `y`, `width`, `height` and `angle`. An empty object follows all applicable fields. Branch buttons may also store `above` from 1 to 11. The server validates these values before committing a room.

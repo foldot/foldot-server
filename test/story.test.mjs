@@ -167,3 +167,65 @@ test('geometry-only moves refresh every linked SQL entity without erasing positi
   doc.free();
   db.close();
 });
+
+test('pending design moves keep the last local geometry in SQL and omit review markers from the viewer', () => {
+  const db = new DatabaseSync(':memory:'),
+    store = storage(db),
+    doc = new LoroDoc();
+  const rows = doc.getMap('shapes');
+  doc.getMap('meta').set('version', 1);
+  doc.getMap('meta').set('title', 'Layers');
+  const geometry = { x: 20, y: 12, width: 100, height: 32, angle: 0 };
+  function put(id, kind, z, patch = {}) {
+    const row = rows.setContainer(id, new LoroMap());
+    for (const [k, v] of Object.entries({
+      kind,
+      z,
+      text: id,
+      size: 18,
+      fill: '#fffafa',
+      ink: '#222222',
+      geometry,
+      ...patch,
+    }))
+      row.set(k, v);
+    return row;
+  }
+  put('original', 'frame', 0);
+  put('inner', 'frame', 1, { parent: 'original' });
+  put('time', 'text', 2, { parent: 'inner', geometry: { ...geometry, x: 8, y: 4 } });
+  put('copy', 'frame', 3, { instanceOf: 'original', overrides: ['text'] });
+  const local = put('label', 'text', 4, {
+    parent: 'copy',
+    instanceOf: 'time',
+    overrides: ['text'],
+    layoutLink: {},
+    designChange: 'moved',
+  });
+  const old = put('old', 'ellipse', 5, { parent: 'copy', designChange: 'removed' });
+  const snap = () => doc.export({ mode: 'snapshot' });
+  const before = snap();
+  store.write('room', before, doc, true);
+  const initial = store.read('room').data;
+  assert.equal(initial.shapes.find((s) => s.id === 'label').x, 20);
+  assert.equal(initial.shapes.find((s) => s.id === 'old').designChange, 'removed');
+  assert.doesNotMatch(JSON.stringify(toGraph(reviewDocument(initial))), /designChange|layoutLink|instanceOf/);
+  old.set('designChange', 'delete');
+  assert.throws(() => store.write('room', snap(), doc));
+  assert.deepEqual(store.load('room'), before);
+  old.delete('designChange');
+  put('copy-inner', 'frame', 6, { parent: 'copy', instanceOf: 'inner', overrides: ['text'] });
+  local.set('parent', 'copy-inner');
+  local.delete('designChange');
+  store.write('room', snap(), doc);
+  const after = store.read('room').data;
+  assert.equal(after.shapes.find((s) => s.id === 'label').x, 8);
+  assert.doesNotMatch(JSON.stringify(toGraph(after)), /designChange/);
+  const restored = new LoroDoc();
+  restored.import(store.load('room'));
+  assert.deepEqual(toGraph(project(restored)), toGraph(after));
+  assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
+  restored.free();
+  doc.free();
+  db.close();
+});
