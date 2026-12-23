@@ -1280,3 +1280,103 @@ test('waypoints and label distance persist as wire properties with atomic rollba
   doc.free();
   copy.free();
 });
+test('a diagram shape changes kind in the same SQL row while retaining typography, parent and prototype destination', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    doc = fixture();
+  const s = doc.getMap('shapes').get('button');
+  s.set('kind', 'rect');
+  const label = doc.getMap('textStyles').ensureMergeableMap('heading');
+  for (const [key, value] of Object.entries({
+    name: 'Heading',
+    size: 22,
+    bold: true,
+    lineHeight: 1.3,
+    letterSpacing: 0,
+  }))
+    label.set(key, value);
+  s.set('textStyle', 'heading');
+  repo.write('flow', snapshot(doc), doc, true);
+  const links = () =>
+    db.prepare("SELECT source,kind,target FROM relations WHERE room='flow' ORDER BY kind,source").all();
+  const before = links();
+  assert.ok(before.some((r) => r.kind === 'textStyle'));
+  const frontier = doc.frontiers();
+  s.set('kind', 'diamond');
+  repo.write('flow', snapshot(doc), doc, false, frontier);
+  assert.deepEqual(links(), before);
+  const current = repo.read('flow').data.shapes.find((item) => item.id === 'button');
+  assert.equal(current.kind, 'diamond');
+  assert.equal(current.size, 22);
+  assert.equal(current.parent, 'frame');
+  assert.equal(current.to, 'frame');
+  assert.equal(
+    db.prepare("SELECT type FROM entities WHERE room='flow' AND id='shape:button'").get().type,
+    'diamond',
+  );
+  const reopened = new LoroDoc();
+  reopened.import(repo.load('flow'));
+  assert.deepEqual(toGraph(project(reopened)), toGraph(repo.read('flow').data));
+  db.close();
+});
+test('a concurrent point count edit stays in history but never leaks onto a converted ellipse', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    doc = fixture();
+  const s = doc.getMap('shapes').get('button');
+  s.set('kind', 'star');
+  s.set('sides', 5);
+  repo.write('flow', snapshot(doc), doc, true);
+  const peer = new LoroDoc();
+  peer.import(snapshot(doc));
+  const remote = peer.getMap('shapes').get('button');
+  remote.set('sides', 8);
+  remote.set('innerRadius', 0.32);
+  s.set('kind', 'ellipse');
+  s.delete('sides');
+  doc.import(snapshot(peer));
+  repo.write('flow', snapshot(doc), doc);
+  const item = repo.read('flow').data.shapes.find((item) => item.id === 'button');
+  assert.equal(item.kind, 'ellipse');
+  assert.equal(item.sides, undefined);
+  assert.equal(item.innerRadius, undefined);
+  assert.equal(s.get('innerRadius'), 0.32);
+  s.set('sides', 90);
+  assert.throws(() => repo.write('flow', snapshot(doc), doc));
+  assert.equal(repo.read('flow').revision, 2);
+  db.close();
+});
+
+test('fit text stores the author setting and full text without persisting measured lines or sizes', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    doc = fixture();
+  const s = doc.getMap('shapes').get('button');
+  s.set('kind', 'diamond');
+  s.set('text', '编辑团队是否已经确认最终版式？');
+  repo.write('flow', snapshot(doc), doc, true);
+  const previous = doc.frontiers();
+  s.set('fitText', true);
+  repo.write('flow', snapshot(doc), doc, false, previous);
+  const read = () => repo.read('flow').data.shapes.find((item) => item.id === 'button');
+  assert.equal(read().fitText, true);
+  assert.equal(read().size, 18);
+  assert.equal(read().text, '编辑团队是否已经确认最终版式？');
+  const props = JSON.parse(
+    db.prepare("SELECT properties FROM entities WHERE room='flow' AND id='shape:button'").get().properties,
+  );
+  assert.equal(props.fitText, true);
+  assert.equal(props.lines, undefined);
+  assert.equal(props.size, 18);
+  const reopened = new LoroDoc();
+  reopened.import(repo.load('flow'));
+  assert.deepEqual(toGraph(project(reopened)), toGraph(repo.read('flow').data));
+  s.set('fitText', 'true');
+  assert.throws(() => repo.write('flow', snapshot(doc), doc));
+  assert.equal(repo.read('flow').revision, 2);
+  s.delete('fitText');
+  repo.write('flow', snapshot(doc), doc);
+  assert.equal(read().fitText, undefined);
+  assert.equal(read().to, 'frame');
+  db.close();
+});
