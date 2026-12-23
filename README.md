@@ -12,6 +12,10 @@ A small, single-process collaboration service for the [Foldot canvas](https://gi
 
 Use [Foldot Server alpha.80](https://github.com/foldot/foldot-server/releases/tag/v0.1.0-alpha.80) with the matching editor and SDK, or build all three from main. Back up the data directory before upgrading. Earlier release archives keep their original names.
 
+## Long prototypes
+
+Generated screen numbers keep their two-digit form through 99. Larger indices use plain decimal text. The shared validator checks the `storySlot` index against the board object limit. SQLite keeps this authoring baseline on the entity. Review data omits it. The schema stays unchanged. Use matching Canvas, SDK and Server builds before saving step 100 or later. [Try a long flow](https://github.com/foldot/foldot/blob/main/docs/guide.md#navigate-a-long-prototype)
+
 ## Fit text to shape
 
 The optional boolean `fitText` on a diagram shape travels with the entity and its room snapshot. SQLite stores the full label and authored typography. Clients measure the available space when displaying or exporting a shape. No SQL migration is required. Older validators reject the new field. Update Canvas, SDK and Server together before enabling it. [Try the example](https://github.com/foldot/foldot/blob/main/docs/guide.md#fit-text-to-shape)

@@ -292,3 +292,54 @@ test('mixed flow sources retain their SQL links through shape changes, review pr
   doc.free();
   db.close();
 });
+
+test('long flow numbering persists the full decimal index, omits author baselines from review and rejects invalid indices', () => {
+  const db = new DatabaseSync(':memory:'),
+    store = storage(db),
+    doc = new LoroDoc();
+  const rows = doc.getMap('shapes'),
+    meta = doc.getMap('meta');
+  meta.set('version', 1);
+  meta.set('title', 'Long flow');
+  for (let i = 1; i <= 105; i++) {
+    const id = 'step' + i,
+      value = String(i).padStart(2, '0');
+    const row = rows.setContainer(id, new LoroMap());
+    for (const [k, v] of Object.entries({
+      kind: 'text',
+      geometry: { x: 0, y: i * 92, width: 240, height: 80, angle: 0 },
+      ink: '#112233',
+      fill: '#ffffff',
+      size: 24,
+      z: i,
+      text: value,
+      storySlot: { role: 'index', value, ink: '#112233' },
+    }))
+      row.set(k, v);
+  }
+  const save = (create) => store.write('book', doc.export({ mode: 'snapshot' }), doc, create);
+  save(true);
+  const all = store.read('book').data;
+  assert.equal(all.shapes.length, 105);
+  for (let i = 1; i <= 105; i++) {
+    const stored = all.shapes.find((s) => s.id === 'step' + i);
+    assert.equal(stored.storySlot.value, String(i).padStart(2, '0'));
+    assert.equal(stored.text, stored.storySlot.value);
+  }
+  assert.doesNotMatch(JSON.stringify(reviewDocument(all)), /storySlot/);
+  const item = rows.get('step105');
+  for (const value of ['1', '01a', '0100', '-13', '1.2', '100000', '50001', ' 99', '1e2']) {
+    item.set('storySlot', { role: 'index', value, ink: '#112233' });
+    assert.throws(() => save(false));
+    assert.equal(store.read('book').revision, 1);
+  }
+  item.set('storySlot', { role: 'index', value: '1000', ink: '#112233' });
+  save(false);
+  const restored = new LoroDoc();
+  restored.import(store.load('book'));
+  assert.deepEqual(toGraph(project(restored)), toGraph(store.read('book').data));
+  assert.equal(store.read('book').data.shapes.at(-1).storySlot.value, '1000');
+  restored.free();
+  doc.free();
+  db.close();
+});
