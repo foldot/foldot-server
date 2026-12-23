@@ -12,6 +12,10 @@ A small, single-process collaboration service for the [Foldot canvas](https://gi
 
 Use [Foldot Server alpha.80](https://github.com/foldot/foldot-server/releases/tag/v0.1.0-alpha.80) with the matching editor and SDK, or build all three from main. Back up the data directory before upgrading. Earlier release archives keep their original names.
 
+## Fit text to shape
+
+The optional boolean `fitText` on a diagram shape travels with the entity and its room snapshot. SQLite stores the full label and authored typography. Clients measure the available space when displaying or exporting a shape. No SQL migration is required. Older validators reject the new field. Update Canvas, SDK and Server together before enabling it. [Try the example](https://github.com/foldot/foldot/blob/main/docs/guide.md#fit-text-to-shape)
+
 ## Change diagram shapes
 
 A diagram shape can change its type while keeping the same entity ID. The snapshot, entity type and relations are committed together. All eight diagram kinds accept shared text styles. If a simultaneous edit changes a star's point count or inner radius while it becomes an ellipse, the projection omits those parameters on the ellipse. History can restore them on undo. Graph imports still validate parameters against the declared kind.

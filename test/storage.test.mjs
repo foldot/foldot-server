@@ -1346,3 +1346,37 @@ test('a concurrent point count edit stays in history but never leaks onto a conv
   assert.equal(repo.read('flow').revision, 2);
   db.close();
 });
+
+test('fit text stores the author setting and full text without persisting measured lines or sizes', () => {
+  const db = new DatabaseSync(':memory:'),
+    repo = storage(db),
+    doc = fixture();
+  const s = doc.getMap('shapes').get('button');
+  s.set('kind', 'diamond');
+  s.set('text', '编辑团队是否已经确认最终版式？');
+  repo.write('flow', snapshot(doc), doc, true);
+  const previous = doc.frontiers();
+  s.set('fitText', true);
+  repo.write('flow', snapshot(doc), doc, false, previous);
+  const read = () => repo.read('flow').data.shapes.find((item) => item.id === 'button');
+  assert.equal(read().fitText, true);
+  assert.equal(read().size, 18);
+  assert.equal(read().text, '编辑团队是否已经确认最终版式？');
+  const props = JSON.parse(
+    db.prepare("SELECT properties FROM entities WHERE room='flow' AND id='shape:button'").get().properties,
+  );
+  assert.equal(props.fitText, true);
+  assert.equal(props.lines, undefined);
+  assert.equal(props.size, 18);
+  const reopened = new LoroDoc();
+  reopened.import(repo.load('flow'));
+  assert.deepEqual(toGraph(project(reopened)), toGraph(repo.read('flow').data));
+  s.set('fitText', 'true');
+  assert.throws(() => repo.write('flow', snapshot(doc), doc));
+  assert.equal(repo.read('flow').revision, 2);
+  s.delete('fitText');
+  repo.write('flow', snapshot(doc), doc);
+  assert.equal(read().fitText, undefined);
+  assert.equal(read().to, 'frame');
+  db.close();
+});
