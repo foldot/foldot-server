@@ -1,6 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <path d="M3 11 11 3h19l-8 8H3Z" fill="#12AD95"/>
-  <path d="M3 11h9v12l-9 7Z" fill="#00665F"/>
-  <path d="M3 21 11 13h12l-8 8Z" fill="#45CFAC"/>
-  <circle cx="23.5" cy="24.5" r="4.5" fill="#FC693D"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <title>Foldot</title>
+  <path d="M4 14 18 2v31L4 46z" fill="#03464F"/>
+  <path d="M4 14 17 2h29L33 14Z" fill="#00B59B"/>
+  <path d="M4 30 17 18h19L23 30Z" fill="#00CEAC"/>
+  <path d="M4 14h14v3.1zM4 30h14v3z" fill="#082E39" opacity=".6"/>
+  <circle cx="35" cy="38" r="7.35" fill="#FF592B"/>
 </svg>
