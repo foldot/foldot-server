@@ -93,3 +93,77 @@ test('note sources, prototype groups and authored baselines persist separately a
   doc.free();
   db.close();
 });
+
+test('geometry-only moves refresh every linked SQL entity without erasing positional overrides', () => {
+  const db = new DatabaseSync(':memory:'),
+    store = storage(db),
+    doc = new LoroDoc();
+  const rows = doc.getMap('shapes');
+  doc.getMap('meta').set('version', 1);
+  doc.getMap('meta').set('title', 'Dimensions');
+  const box = { x: 24, y: 20, width: 180, height: 44, angle: 0 };
+  function put(id, kind, z, patch = {}) {
+    const row = rows.setContainer(id, new LoroMap());
+    for (const [k, v] of Object.entries({
+      kind,
+      z,
+      text: id,
+      size: 18,
+      fill: '#fffafa',
+      ink: '#222222',
+      geometry: box,
+      ...patch,
+    }))
+      row.set(k, v);
+    return row;
+  }
+  put('master', 'frame', 0, { geometry: { ...box, width: 300, height: 500 } });
+  const heading = put('title', 'text', 1, { parent: 'master' });
+  put('copy', 'frame', 2, {
+    instanceOf: 'master',
+    layoutLink: {},
+    overrides: ['text'],
+    geometry: { ...box, x: 900, y: 450 },
+  });
+  const linked = put('local', 'text', 3, {
+    parent: 'copy',
+    instanceOf: 'title',
+    layoutLink: { x: 57 },
+    overrides: ['text'],
+  });
+  const snap = () => doc.export({ mode: 'snapshot' });
+  store.write('room', snap(), doc, true);
+  const previous = doc.frontiers();
+  heading.set('geometry', { ...box, x: 82, y: 38, width: 205, height: 76 });
+  const body = snap();
+  store.write('room', body, doc, false, previous);
+  const read = store.read('room');
+  assert.equal(read.revision, 2);
+  const copy = read.data.shapes.find((s) => s.id === 'local');
+  assert.deepEqual([copy.x, copy.y, copy.width, copy.height, copy.text], [57, 38, 205, 76, 'local']);
+  assert.equal(read.data.shapes.find((s) => s.id === 'copy').x, 900);
+  assert.equal(read.data.shapes.find((s) => s.id === 'copy').width, 300);
+  assert.deepEqual(toGraph(read.data), toGraph(project(doc)));
+  const restored = new LoroDoc();
+  restored.import(store.load('room'));
+  assert.deepEqual(toGraph(project(restored)), toGraph(read.data));
+  assert.doesNotMatch(JSON.stringify(toGraph(reviewDocument(read.data))), /layoutLink|instanceOf|overrides/);
+  for (const invalid of [
+    { above: 1 },
+    { width: -1 },
+    { x: '25' },
+    { extra: 1 },
+    { height: 0 },
+    { y: 1e11 },
+    [],
+  ]) {
+    linked.set('layoutLink', invalid);
+    assert.throws(() => store.write('room', snap(), doc));
+    assert.deepEqual(store.load('room'), body);
+    assert.equal(store.read('room').revision, 2);
+  }
+  assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
+  restored.free();
+  doc.free();
+  db.close();
+});

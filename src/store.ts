@@ -9,6 +9,7 @@ export function storage(db: DatabaseSync) {
       'CREATE TABLE IF NOT EXISTS boards (room TEXT PRIMARY KEY REFERENCES rooms(id) ON DELETE CASCADE, contract TEXT NOT NULL, revision INTEGER NOT NULL);' +
       'CREATE TABLE IF NOT EXISTS entities (room TEXT NOT NULL REFERENCES boards(room) ON DELETE CASCADE,id TEXT NOT NULL,type TEXT NOT NULL, properties TEXT NOT NULL CHECK(json_valid(properties)), PRIMARY KEY(room,id));' +
       'CREATE INDEX IF NOT EXISTS by_type ON entities(room,type);' +
+      "CREATE INDEX IF NOT EXISTS layout_links ON entities(room) WHERE json_extract(properties,'$.layoutLink') IS NOT NULL;" +
       'CREATE TABLE IF NOT EXISTS relations(room TEXT NOT NULL,source TEXT NOT NULL,kind TEXT NOT NULL,target TEXT NOT NULL, PRIMARY KEY(room,source,kind), FOREIGN KEY(room,source) REFERENCES entities(room,id) ON DELETE CASCADE, FOREIGN KEY(room,target) REFERENCES entities(room,id) ON DELETE CASCADE);' +
       'CREATE INDEX IF NOT EXISTS incoming ON relations(room,target,kind);',
   );
@@ -40,12 +41,17 @@ export function storage(db: DatabaseSync) {
     return { revision: Number(row.revision), data: fromGraph(graph) };
   }
   const lookup = db.prepare('SELECT type,properties FROM entities WHERE room=? AND id=?');
+  const layoutLinks = db.prepare(
+    "SELECT 1 FROM entities WHERE room=? AND json_extract(properties,'$.layoutLink') IS NOT NULL LIMIT 1",
+  );
   const move = db.prepare('UPDATE entities SET properties=? WHERE room=? AND id=?');
   type Frontiers = ReturnType<LoroDoc['frontiers']>;
   // The caller supplies the exact frontier of the last committed room snapshot.
   // Accept only geometry-only diffs on existing map rows. All other changes
   // pass through the complete graph projection and relation validator.
   function positions(room: string, doc: LoroDoc, previous: Frontiers) {
+    // A source move can also reposition linked screens on other pages.
+    if (layoutLinks.get(room)) return;
     const diffs = doc.diff(previous, doc.frontiers(), true);
     if (!diffs.length || diffs.length > 256 || head.get(room)?.contract !== contract) return;
     const result: { id: string; properties: string }[] = [];

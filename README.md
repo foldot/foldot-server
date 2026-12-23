@@ -12,6 +12,14 @@ A small, single-process collaboration service for the [Foldot canvas](https://gi
 
 Use [Foldot Server alpha.80](https://github.com/foldot/foldot-server/releases/tag/v0.1.0-alpha.80) with the matching editor and SDK, or build all three from main. Back up the data directory before upgrading. Earlier release archives keep their original names.
 
+## Follow screen layout
+
+On main, linked screens use the existing `instanceOf` relation and an optional `layoutLink` object on the instance. Its numeric keys are local overrides for `x`, `y`, `width`, `height` and `angle`. An empty object follows all applicable fields. Branch buttons may also store `above` from 1 to 11. The server validates these values before committing a room.
+
+A geometry edit on one page can move layers on another. Rooms containing layout links therefore use the shared SDK projection for every geometry commit. SQLite stores the effective coordinates and local overrides alongside the exact collaborative snapshot. A partial index lets other rooms keep their incremental geometry path. Review documents omit the layout and instance metadata. The contract stays `foldot.board/1`. Upgrade the server and editors together before enabling layout links. Older builds reject the optional field.
+
+[Editor workflow](https://github.com/foldot/foldot/blob/main/docs/guide.md#follow-screen-layout) · [SDK integration](https://github.com/foldot/foldot-sdk#follow-screen-layout)
+
 ## Update from notes
 
 On main, generated frames store a `sourceNote` relation to a note on the same page. Other frames in the same set point to its entry frame through `storyRoot`. The two links use the existing SQLite relations table. Text, button and accent layers can carry a `storySlot` property with the role and last generated value. This lets the editor preserve a hand-written label when notes change. The server validates links, roles, value types and bounds as part of the shared `foldot.board/1` contract.
