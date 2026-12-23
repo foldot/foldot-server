@@ -32,7 +32,7 @@ main 版为已有 `instanceOf` 关系上的实例增加可选的 `layoutLink` �
 
 ## 从便签更新原型
 
-在 main 版，画框通过 `sourceNote` 引用同页便签，同组其他画框通过 `storyRoot` 引用起始画框。SQLite 沿用已有关系表。文字、按钮和色块的 `storySlot` 属性记录角色及上次生成的值，以便识别手改内容。服务端按共享的 `foldot.board/1` 校验引用、类型和范围。删除便签只解除来源关系，保留画框。完整快照含来源与旧值，评审投影剔除这些字段，仍会展示可见便签。协作请使用配套的 main 版本。[SDK 用法](https://github.com/foldot/foldot-sdk#update-from-notes)
+画框通过 `sourceNote` 引用同页便签或流程图形。换形时保留同一个对象标识。旧版本可能拒绝指向图形的关联，请同步升级三个仓库。同组其他画框通过 `storyRoot` 引用起始画框。SQLite 沿用已有关系表。文字、按钮和色块的 `storySlot` 属性记录角色及上次生成的值，以便识别手改内容。服务端按共享的 `foldot.board/1` 校验引用、类型和范围。删除便签只解除来源关系，保留画框。完整快照含来源与旧值，评审投影剔除这些字段，仍会展示可见便签。协作请使用配套的 main 版本。[SDK 用法](https://github.com/foldot/foldot-sdk#update-from-notes)
 
 ## 连接线弯曲度
 

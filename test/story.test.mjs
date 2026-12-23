@@ -229,3 +229,66 @@ test('pending design moves keep the last local geometry in SQL and omit review m
   doc.free();
   db.close();
 });
+
+test('mixed flow sources retain their SQL links through shape changes, review projection and deletion', () => {
+  const db = new DatabaseSync(':memory:'),
+    store = storage(db),
+    doc = new LoroDoc();
+  const rows = doc.getMap('shapes'),
+    meta = doc.getMap('meta');
+  meta.set('version', 1);
+  meta.set('title', 'Mixed flow');
+  function add(id, kind, patch = {}) {
+    const row = rows.setContainer(id, new LoroMap());
+    for (const [key, value] of Object.entries({
+      kind,
+      z: 1,
+      geometry: { x: 120, y: 20, width: 160, height: 120, angle: 0 },
+      ink: '#112233',
+      fill: '#ffffff',
+      size: 18,
+      text: id,
+      ...patch,
+    }))
+      row.set(key, value);
+    return row;
+  }
+  const source = add('decision', 'diamond', { text: 'Approve?' });
+  add('draft', 'note');
+  add('start', 'frame', { sourceNote: 'draft' });
+  const screen = add('step', 'frame', { sourceNote: 'decision', storyRoot: 'start' });
+  add('unsupported', 'text');
+  const snap = () => doc.export({ mode: 'snapshot' });
+  store.write('room', snap(), doc, true);
+  const links = () =>
+    db
+      .prepare("SELECT source, target FROM relations WHERE room='room' AND kind='sourceNote' ORDER BY source")
+      .all()
+      .map((row) => [row.source, row.target]);
+  assert.deepEqual(links(), [
+    ['shape:start', 'shape:draft'],
+    ['shape:step', 'shape:decision'],
+  ]);
+  for (const kind of ['rect', 'ellipse', 'diamond', 'triangle', 'star', 'polygon', 'callout', 'chevron']) {
+    source.set('kind', kind);
+    store.write('room', snap(), doc);
+    assert.equal(links().length, 2);
+    const loaded = store.read('room').data;
+    assert.equal(loaded.shapes.find((s) => s.id === 'step').sourceNote, 'decision');
+    assert.equal(loaded.shapes.find((s) => s.id === 'decision').kind, kind);
+    assert.doesNotMatch(JSON.stringify(toGraph(reviewDocument(loaded))), /sourceNote|storyRoot/);
+  }
+  const prior = store.read('room').revision;
+  screen.set('sourceNote', 'unsupported');
+  assert.throws(() => store.write('room', snap(), doc));
+  assert.equal(store.read('room').revision, prior);
+  assert.equal(links().length, 2);
+  screen.set('sourceNote', 'decision');
+  rows.delete('decision');
+  store.write('room', snap(), doc);
+  assert.deepEqual(links(), [['shape:start', 'shape:draft']]);
+  assert.equal(store.read('room').data.shapes.find((s) => s.id === 'step').sourceNote, undefined);
+  assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
+  doc.free();
+  db.close();
+});

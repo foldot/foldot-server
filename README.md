@@ -38,7 +38,7 @@ A geometry edit on one page can move layers on another. Rooms containing layout 
 
 ## Update from notes
 
-On main, generated frames store a `sourceNote` relation to a note on the same page. Other frames in the same set point to its entry frame through `storyRoot`. The two links use the existing SQLite relations table. Text, button and accent layers can carry a `storySlot` property with the role and last generated value. This lets the editor preserve a hand-written label when notes change. The server validates links, roles, value types and bounds as part of the shared `foldot.board/1` contract.
+Generated frames store a `sourceNote` relation to a sticky note or diagram shape on the same page. The relation keeps the same target when a shape changes its outline. Upgrade all three projects before sharing a flow with diagram sources. Other frames in the same set point to its entry frame through `storyRoot`. The two links use the existing SQLite relations table. Text, button and accent layers can carry a `storySlot` property with the role and last generated value. This lets the editor preserve a hand-written label when notes change. The server validates links, roles, value types and bounds as part of the shared `foldot.board/1` contract.
 
 Deleting a source clears the relation and leaves the screen intact. Full snapshots and editable boards contain the authoring links and baseline values. The view projection omits these fields, but visible notes are still reviewable. Older readers including alpha.80 predate the optional fields. Use matching builds. [SDK example](https://github.com/foldot/foldot-sdk#update-from-notes)
 
