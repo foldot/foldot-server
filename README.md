@@ -12,6 +12,12 @@ A small, single-process collaboration service for the [Foldot canvas](https://gi
 
 Use [Foldot Server alpha.80](https://github.com/foldot/foldot-server/releases/tag/v0.1.0-alpha.80) with the matching editor and SDK, or build all three from main. Back up the data directory before upgrading. Earlier release archives keep their original names.
 
+## Trace a prototype button
+
+This development branch accepts the optional `sourceWire` relation in `foldot.board/1`. A generated action button can refer to a diagram wire on the same page. SQLite stores the edge in `relations` alongside the existing navigation edge. The snapshot and structured graph retain the same association. The view-only projection strips it. No table migration is needed.
+
+Use the matching Canvas and SDK builds. Back up the database before upgrading. Existing boards without this edge remain readable. Earlier validators may reject boards using it. **Save without choice links** exports an editable copy for the preceding reader.
+
 ## Long prototypes
 
 Generated screen numbers keep their two-digit form through 99. Larger indices use plain decimal text. The shared validator checks the `storySlot` index against the board object limit. SQLite keeps this authoring baseline on the entity. Review data omits it. The schema stays unchanged. Use matching Canvas, SDK and Server builds before saving step 100 or later. [Try a long flow](https://github.com/foldot/foldot/blob/main/docs/guide.md#navigate-a-long-prototype)
