@@ -12,6 +12,12 @@ A small, single-process collaboration service for the [Foldot canvas](https://gi
 
 Use [Foldot Server alpha.80](https://github.com/foldot/foldot-server/releases/tag/v0.1.0-alpha.80) with the matching editor and SDK, or build all three from main. Back up the data directory before upgrading. Earlier release archives keep their original names.
 
+## Turn a sticky note into a decision
+
+On this development branch a note and a diagram shape share a stable entity ID when converted. SQLite commits the snapshot, type, properties and relations together. Wires, pinned comments and generated screens retain their endpoints.
+
+When a collaborator edits star geometry or text fitting during a switch to a note, the shared projection hides incompatible settings while preserving the underlying edits for undo. Imported documents still require properties valid for the declared type. Upgrade the server with the editor and SDK before using this in a room. The contract remains `foldot.board/1` and the database needs no migration.
+
 ## Trace a prototype button
 
 This development branch accepts the optional `sourceWire` relation in `foldot.board/1`. A generated action button can refer to a diagram wire on the same page. SQLite stores the edge in `relations` alongside the existing navigation edge. The snapshot and structured graph retain the same association. The view-only projection strips it. No table migration is needed.
