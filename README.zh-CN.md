@@ -4,19 +4,19 @@
 
 已有本地克隆可以用以下命令更新远端地址。 `git remote set-url origin https://github.com/foldot/foldot-server.git`
 
-[英文协议与部署说明](README.md) · [完整画板](https://github.com/foldot/foldot/blob/main/README.zh-CN.md) · [产品路线与开源边界](https://github.com/foldot/foldot/blob/main/docs/roadmap.zh-CN.md)
+[英文协议与部署说明](README.md) · [完整画板](https://github.com/foldot/foldot/blob/v0.1.0/README.zh-CN.md) · [产品路线与开源边界](https://github.com/foldot/foldot/blob/v0.1.0/docs/roadmap.zh-CN.md)
 
 Foldot 的单进程协作服务使用 WebSocket 同步 Loro 更新，用 SQLite 保存检查点、版本以及 `foldot.board/1` 的对象、属性和关系。协作后端保持 MIT 开源，完整自托管无需付费组件。
 
 ## 把便签变成判断节点
 
-本开发分支支持便签和流程图形互换。SQLite 在同一事务中保存快照、实体类型、属性和关系。实体 ID 保持不变，连线、评论锚点和生成的屏幕仍然关联原对象。
+0.1.0 版支持便签和流程图形互换。SQLite 在同一事务中保存快照、实体类型、属性和关系。实体 ID 保持不变，连线、评论锚点和生成的屏幕仍然关联原对象。
 
 一人把星形换成便签，另一人同时调整尖角或文字适应时，共享投影会隐藏便签不适用的参数，历史中保留可撤销的修改。导入文件仍按声明的类型校验。多人使用前请同步升级服务、编辑器和 SDK。沿用 `foldot.board/1`，无需迁移数据库。
 
 ## 定位原型按钮的来源连线
 
-本开发分支的 `foldot.board/1` 支持可选的 `sourceWire` 关系，从生成的动作按钮指向同页的来源连线。SQLite 使用现有 `relations` 表，快照与结构化读取保留相同关联。只读投影移除该关系。不需要迁移表结构。
+0.1.0 版的 `foldot.board/1` 支持可选的 `sourceWire` 关系，从生成的动作按钮指向同页的来源连线。SQLite 使用现有 `relations` 表，快照与结构化读取保留相同关联。只读投影移除该关系。不需要迁移表结构。
 
 升级前备份数据库，使用配套的画板与 SDK。没有该关系的旧文档仍可读取。旧版服务可能拒绝新关系，交给上一版编辑器时可用 **Save without choice links** 导出兼容副本。
 
@@ -48,7 +48,7 @@ main 版为已有 `instanceOf` 关系上的实例增加可选的 `layoutLink` �
 
 ## 从便签更新原型
 
-画框通过 `sourceNote` 引用同页便签或流程图形。换形时保留同一个对象标识。旧版本可能拒绝指向图形的关联，请同步升级三个仓库。同组其他画框通过 `storyRoot` 引用起始画框。SQLite 沿用已有关系表。文字、按钮和色块的 `storySlot` 属性记录角色及上次生成的值，以便识别手改内容。服务端按共享的 `foldot.board/1` 校验引用、类型和范围。删除便签只解除来源关系，保留画框。完整快照含来源与旧值，评审投影剔除这些字段，仍会展示可见便签。协作请使用配套的 main 版本。[SDK 用法](https://github.com/foldot/foldot-sdk#update-from-notes)
+画框通过 `sourceNote` 引用同页便签或流程图形。换形时保留同一个对象标识。旧版本可能拒绝指向图形的关联，请同步升级三个仓库。同组其他画框通过 `storyRoot` 引用起始画框。SQLite 沿用已有关系表。文字、按钮和色块的 `storySlot` 属性记录角色及上次生成的值，以便识别手改内容。服务端按共享的 `foldot.board/1` 校验引用、类型和范围。删除便签只解除来源关系，保留画框。完整快照含来源与旧值，评审投影剔除这些字段，仍会展示可见便签。协作请使用配套的 0.1.0 版本。[SDK 用法](https://github.com/foldot/foldot-sdk#update-from-notes)
 
 ## 连接线弯曲度
 
@@ -92,7 +92,7 @@ npm start
 
 - 适用于小型可信团队。编辑链接允许修改整张画板并管理查看链接。查看链接会发送所有可见页面与原始图片，包括裁剪区域外的像素。撤销无法收回已下载的内容。
 - 快照与更新上限为 16 MiB。请持久化并备份数据目录。面向外部部署时需另行配置 TLS、身份验证、限流和存储配额。服务未内置账户和按用户分配的角色。
-- 画板和服务端应配套升级。升级前请先备份数据目录。可选用配套的 [alpha.80 预发布包](https://github.com/foldot/foldot-server/releases/tag/v0.1.0-alpha.80)，或一起从 main 构建。
+- 画板和服务端应配套升级。升级前请先备份数据目录。可选用配套的 [0.1.0 稳定版](https://github.com/foldot/foldot-server/releases/tag/v0.1.0)，或一起从 main 构建。
 
 便签生成的原型沿用画框、文字、按钮和目标关系同步。在线评审与离线演示共用 SDK 的 `reviewDocument` 过滤逻辑，离线演示额外限定为当前页的可见画框。HTML 在本机导出。撤销查看链接无法收回已下载的文件。
 

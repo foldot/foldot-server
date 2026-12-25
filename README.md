@@ -4,45 +4,45 @@
 
 For an earlier clone, update the remote. `git remote set-url origin https://github.com/foldot/foldot-server.git`
 
-[简体中文](README.zh-CN.md) · [Canvas](https://github.com/foldot/foldot) · [Roadmap and licensing](https://github.com/foldot/foldot/blob/main/docs/roadmap.md) · MIT · Alpha
+[简体中文](README.zh-CN.md) · [Canvas](https://github.com/foldot/foldot) · [Roadmap and licensing](https://github.com/foldot/foldot/blob/v0.1.0/docs/roadmap.md) · MIT · 0.1.0
 
 A small, single-process collaboration service for the [Foldot canvas](https://github.com/foldot/foldot) and [React SDK](https://github.com/foldot/foldot-sdk). WebSocket clients exchange Loro updates. SQLite holds the latest durable snapshot of each room.
 
 [Run](#run) · [Deployment](#deployment-boundary) · [Sync](#protocol-v1) · [Persistence](#structured-persistence) · [Room versions](#room-version-history)
 
-Use [Foldot Server alpha.80](https://github.com/foldot/foldot-server/releases/tag/v0.1.0-alpha.80) with the matching editor and SDK, or build all three from main. Back up the data directory before upgrading. Earlier release archives keep their original names.
+Use [Foldot Server 0.1.0](https://github.com/foldot/foldot-server/releases/tag/v0.1.0) with the matching editor and SDK, or build all three from main. Back up the data directory before upgrading. Earlier release archives keep their original names.
 
 ## Turn a sticky note into a decision
 
-On this development branch a note and a diagram shape share a stable entity ID when converted. SQLite commits the snapshot, type, properties and relations together. Wires, pinned comments and generated screens retain their endpoints.
+In 0.1.0, a note and a diagram shape share a stable entity ID when converted. SQLite commits the snapshot, type, properties and relations together. Wires, pinned comments and generated screens retain their endpoints.
 
 When a collaborator edits star geometry or text fitting during a switch to a note, the shared projection hides incompatible settings while preserving the underlying edits for undo. Imported documents still require properties valid for the declared type. Upgrade the server with the editor and SDK before using this in a room. The contract remains `foldot.board/1` and the database needs no migration.
 
 ## Trace a prototype button
 
-This development branch accepts the optional `sourceWire` relation in `foldot.board/1`. A generated action button can refer to a diagram wire on the same page. SQLite stores the edge in `relations` alongside the existing navigation edge. The snapshot and structured graph retain the same association. The view-only projection strips it. No table migration is needed.
+Version 0.1.0 accepts the optional `sourceWire` relation in `foldot.board/1`. A generated action button can refer to a diagram wire on the same page. SQLite stores the edge in `relations` alongside the existing navigation edge. The snapshot and structured graph retain the same association. The view-only projection strips it. No table migration is needed.
 
 Use the matching Canvas and SDK builds. Back up the database before upgrading. Existing boards without this edge remain readable. Earlier validators may reject boards using it. **Save without choice links** exports an editable copy for the preceding reader.
 
 ## Long prototypes
 
-Generated screen numbers keep their two-digit form through 99. Larger indices use plain decimal text. The shared validator checks the `storySlot` index against the board object limit. SQLite keeps this authoring baseline on the entity. Review data omits it. The schema stays unchanged. Use matching Canvas, SDK and Server builds before saving step 100 or later. [Try a long flow](https://github.com/foldot/foldot/blob/main/docs/guide.md#navigate-a-long-prototype)
+Generated screen numbers keep their two-digit form through 99. Larger indices use plain decimal text. The shared validator checks the `storySlot` index against the board object limit. SQLite keeps this authoring baseline on the entity. Review data omits it. The schema stays unchanged. Use matching Canvas, SDK and Server builds before saving step 100 or later. [Try a long flow](https://github.com/foldot/foldot/blob/v0.1.0/docs/guide.md#navigate-a-long-prototype)
 
 ## Fit text to shape
 
-The optional boolean `fitText` on a diagram shape travels with the entity and its room snapshot. SQLite stores the full label and authored typography. Clients measure the available space when displaying or exporting a shape. No SQL migration is required. Older validators reject the new field. Update Canvas, SDK and Server together before enabling it. [Try the example](https://github.com/foldot/foldot/blob/main/docs/guide.md#fit-text-to-shape)
+The optional boolean `fitText` on a diagram shape travels with the entity and its room snapshot. SQLite stores the full label and authored typography. Clients measure the available space when displaying or exporting a shape. No SQL migration is required. Older validators reject the new field. Update Canvas, SDK and Server together before enabling it. [Try the example](https://github.com/foldot/foldot/blob/v0.1.0/docs/guide.md#fit-text-to-shape)
 
 ## Change diagram shapes
 
 A diagram shape can change its type while keeping the same entity ID. The snapshot, entity type and relations are committed together. All eight diagram kinds accept shared text styles. If a simultaneous edit changes a star's point count or inner radius while it becomes an ellipse, the projection omits those parameters on the ellipse. History can restore them on undo. Graph imports still validate parameters against the declared kind.
 
-Upgrade the canvas, SDK and server together before sharing these text style links. Older builds can reject them. No SQL migration or new document version is needed. [Change shape workflow](https://github.com/foldot/foldot/blob/main/docs/guide.md#change-a-shape-in-place)
+Upgrade the canvas, SDK and server together before sharing these text style links. Older builds can reject them. No SQL migration or new document version is needed. [Change shape workflow](https://github.com/foldot/foldot/blob/v0.1.0/docs/guide.md#change-a-shape-in-place)
 
 ## Review design layers
 
 On main, a linked copy can carry an optional `designChange` property. A value of `moved` preserves its current geometry until its new parent is accepted. A value of `removed` records a source deletion after the instance reference has been cleared. The server validates these markers, stores them with the entity and omits them from the review projection. Applying an edit batch uses the existing snapshot and graph transaction.
 
-Upgrade SDK, Canvas and Server together before sharing boards with pending changes. The contract remains `foldot.board/1`. Earlier builds cannot read the new optional property. [Editor workflow](https://github.com/foldot/foldot/blob/main/docs/guide.md#review-design-layers) · [SDK integration](https://github.com/foldot/foldot-sdk#review-design-layers)
+Upgrade SDK, Canvas and Server together before sharing boards with pending changes. The contract remains `foldot.board/1`. Earlier builds cannot read the new optional property. [Editor workflow](https://github.com/foldot/foldot/blob/v0.1.0/docs/guide.md#review-design-layers) · [SDK integration](https://github.com/foldot/foldot-sdk#review-design-layers)
 
 ## Follow screen layout
 
@@ -50,7 +50,7 @@ On main, linked screens use the existing `instanceOf` relation and an optional `
 
 A geometry edit on one page can move layers on another. Rooms containing layout links therefore use the shared SDK projection for every geometry commit. SQLite stores the effective coordinates and local overrides alongside the exact collaborative snapshot. A partial index lets other rooms keep their incremental geometry path. Review documents omit the layout and instance metadata. The contract stays `foldot.board/1`. Upgrade the server and editors together before enabling layout links. Older builds reject the optional field.
 
-[Editor workflow](https://github.com/foldot/foldot/blob/main/docs/guide.md#follow-screen-layout) · [SDK integration](https://github.com/foldot/foldot-sdk#follow-screen-layout)
+[Editor workflow](https://github.com/foldot/foldot/blob/v0.1.0/docs/guide.md#follow-screen-layout) · [SDK integration](https://github.com/foldot/foldot-sdk#follow-screen-layout)
 
 ## Update from notes
 
@@ -80,11 +80,11 @@ On main, the optional wire properties `fromPort` and `toPort` store local side n
 
 ## Automatic connector routing
 
-On main, an optional Boolean `autoRoute` on a wire is stored with its other properties. The SDK recomputes detours from visible objects. Moving a card changes its own geometry without writing generated corners or extra relations to the wire. The server validates the property for snapshots, updates and SQLite reads. Use matching main builds, including for live reviews. Alpha.80 predates this property.
+On main, an optional Boolean `autoRoute` on a wire is stored with its other properties. The SDK recomputes detours from visible objects. Moving a card changes its own geometry without writing generated corners or extra relations to the wire. The server validates the property for snapshots, updates and SQLite reads. Use matching 0.1.0 builds, including for live reviews. Alpha.80 predates this property.
 
 ## Waypoints and labels
 
-Matching main builds accept two optional wire properties. `waypoints` holds 1–32 ordered pairs of finite board offsets from the attachment midpoint. `labelPercent` is an integer from 5 to 95. Deleting these properties restores the default layout. They use the existing entity row, checkpoint and review projection. Endpoint relations do not change. Concurrent edits to the list resolve as a single property. Older builds including alpha.80 reject these fields. Back up the data directory before updating all three components.
+Matching 0.1.0 builds accept two optional wire properties. `waypoints` holds 1–32 ordered pairs of finite board offsets from the attachment midpoint. `labelPercent` is an integer from 5 to 95. Deleting these properties restores the default layout. They use the existing entity row, checkpoint and review projection. Endpoint relations do not change. Concurrent edits to the list resolve as a single property. Older builds including alpha.80 reject these fields. Back up the data directory before updating all three components.
 
 ## Run
 
@@ -111,7 +111,7 @@ GET /health returns `ok`. The default bind address outside Docker is 127.0.0.1. 
 
 ## Deployment boundary
 
-Use this alpha with a small trusted group. The room key grants write access. Request origin checks are browser safeguards. The service has no user accounts, per-user roles, quotas, edit key rotation, automatic expiry or end-to-end encryption. Rooms and their edit history persist until the operator removes the data. Treat the database and backups as sensitive.
+Use this self-hosted server with a small trusted group. The room key grants write access. Request origin checks are browser safeguards. The service has no user accounts, per-user roles, quotas, edit key rotation, automatic expiry or end-to-end encryption. Rooms and their edit history persist until the operator removes the data. Treat the database and backups as sensitive.
 
 Keep the default loopback binding for local use. Protect a shared installation with TLS, authentication, rate limiting and storage limits at the reverse proxy. Avoid exposing an anonymous instance on the public internet. Back up the database with SQLite backup tools or stop the service before copying the whole data directory. Run one writer per data directory.
 
@@ -241,7 +241,7 @@ A frame's optional `flowName` is a single-line property stored on the frame enti
 
 ### Prototype transition data
 
-The interaction property can carry the effect, duration and easing of a navigate, overlay or swap action. The existing `to` relation stores the primary destination. Unsupported settings are rejected before updating SQLite. When a target is hidden, the review omits both the destination and its interaction. Animation state is local to each viewer. Use matching main builds of the server and editor before saving transitions.
+The interaction property can carry the effect, duration and easing of a navigate, overlay or swap action. The existing `to` relation stores the primary destination. Unsupported settings are rejected before updating SQLite. When a target is hidden, the review omits both the destination and its interaction. Animation state is local to each viewer. Use matching 0.1.0 builds of the server and editor before saving transitions.
 
 ### Smart animate
 
@@ -249,7 +249,7 @@ The smart transition is valid for navigation between screens. Its effect, durati
 
 ### Prototype variables
 
-Use matching main builds of all three projects for [Pulp juice bar](https://github.com/foldot/foldot/blob/main/examples/pulp.foldot). The existing `foldot.board/1` graph stores each definition as a `variable` entity with a name and a text, numeric or Boolean initial value. The same tables also support the additional steps below.
+Use matching 0.1.0 builds of all three projects for [Pulp juice bar](https://github.com/foldot/foldot/blob/v0.1.0/examples/pulp.foldot). The existing `foldot.board/1` graph stores each definition as a `variable` entity with a name and a text, numeric or Boolean initial value. The same tables also support the additional steps below.
 
 | Relationship | Target | Meaning |
 | --- | --- | --- |
@@ -264,7 +264,7 @@ Run `npm test` to check the SQL rows, both paths, checkpoint recovery and rollba
 
 ### Ordered action storage
 
-Use matching main builds of [Foldot Canvas](https://github.com/foldot/foldot) and [Foldot SDK](https://github.com/foldot/foldot-sdk). The first references retain their original slots. Each additional action or test uses an indexed relation such as `assignVariable:1` or `testVariable:1`. Operators, comparison values, the order of the remaining steps and the all/any choice stay on the shape. Variable entities can hold custom Boolean labels. Each list has a maximum of 16 entries. The service validates every operand and reference before committing the graph and snapshot together. The two lists merge independently. Concurrent changes to the same list resolve as a whole.
+Use matching 0.1.0 builds of [Foldot Canvas](https://github.com/foldot/foldot) and [Foldot SDK](https://github.com/foldot/foldot-sdk). The first references retain their original slots. Each additional action or test uses an indexed relation such as `assignVariable:1` or `testVariable:1`. Operators, comparison values, the order of the remaining steps and the all/any choice stay on the shape. Variable entities can hold custom Boolean labels. Each list has a maximum of 16 entries. The service validates every operand and reference before committing the graph and snapshot together. The two lists merge independently. Concurrent changes to the same list resolve as a whole.
 
 ### Upgrading an existing room
 
