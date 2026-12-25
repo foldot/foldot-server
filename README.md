@@ -12,6 +12,12 @@ A small, single-process collaboration service for the [Foldot canvas](https://gi
 
 Use [Foldot Server alpha.80](https://github.com/foldot/foldot-server/releases/tag/v0.1.0-alpha.80) with the matching editor and SDK, or build all three from main. Back up the data directory before upgrading. Earlier release archives keep their original names.
 
+## Rulers and guides
+
+On this development branch, the page entity in `foldot.board/1` can carry a `guides` array. A guide has a page-local ID, an axis (`x` or `y`), a finite position in board units and an optional lock. Each page accepts up to 512 guides. A snapshot stores each guide separately so concurrent work on different lines survives a merge. SQLite persists the projected page properties in the same transaction as the snapshot. No database migration is required.
+
+The review projection omits guides. Editor clients receive them, including in editable files and room history. Upgrade Canvas, SDK and Server together before using this in shared rooms. An older client can omit the guides on save.
+
 ## Turn a sticky note into a decision
 
 On this development branch a note and a diagram shape share a stable entity ID when converted. SQLite commits the snapshot, type, properties and relations together. Wires, pinned comments and generated screens retain their endpoints.
