@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { LoroDoc, LoroMap } from 'loro-crdt';
 import { storage } from '../dist/store.js';
-import { project, toGraph } from '../dist/shared/contract.js';
+import { project, toGraph, reviewDocument } from '../dist/shared/contract.js';
 function fixture() {
   const doc = new LoroDoc();
   doc.getMap('meta').set('version', 1);
@@ -1379,4 +1379,84 @@ test('fit text stores the author setting and full text without persisting measur
   assert.equal(read().fitText, undefined);
   assert.equal(read().to, 'frame');
   db.close();
+});
+
+test('layout grids are frame properties in SQLite and survive geometry updates and reloading while review omits them', () => {
+  const db = new DatabaseSync(':memory:'),
+    doc = fixture(),
+    store = storage(db),
+    restored = new LoroDoc();
+  try {
+    const frame = doc.getMap('shapes').get('frame');
+    const first = snapshot(doc);
+    store.write('grid-board', first, doc, true);
+    const read = () => store.read('grid-board').data;
+    const before = toGraph(reviewDocument(read()));
+    const grids = [
+      {
+        kind: 'columns',
+        count: 4,
+        margin: 24,
+        gutter: 16,
+        alignment: 'stretch',
+        opacity: 0.12,
+        color: '#2865DF',
+      },
+      { kind: 'square', size: 8, hidden: true },
+    ];
+    frame.set('layoutGrids', grids);
+    store.write('grid-board', snapshot(doc), doc);
+    assert.deepEqual(toGraph(reviewDocument(read())), before);
+    const sql = () =>
+      JSON.parse(
+        db.prepare("SELECT properties FROM entities WHERE room='grid-board' AND id='shape:frame'").get()
+          .properties,
+      );
+    assert.deepEqual(sql().layoutGrids, grids);
+    const previous = doc.frontiers();
+    frame.set('geometry', { x: 0, y: 0, width: 640, height: 360, angle: 0 });
+    store.write('grid-board', snapshot(doc), doc, false, previous);
+    assert.deepEqual(sql().layoutGrids, grids);
+    assert.equal(sql().width, 640);
+    const reopened = storage(db);
+    restored.import(reopened.load('grid-board'));
+    assert.deepEqual(toGraph(project(restored)), toGraph(reopened.read('grid-board').data));
+    assert.doesNotMatch(JSON.stringify(toGraph(reviewDocument(read()))), /layoutGrids|2865DF/);
+    frame.delete('layoutGrids');
+    store.write('grid-board', snapshot(doc), doc);
+    assert.equal(sql().layoutGrids, undefined);
+    assert.deepEqual(toGraph(read()).relations, before.relations);
+  } finally {
+    doc.free();
+    restored.free();
+    db.close();
+  }
+});
+test('layout grids reject unknown fields, invalid numbers, non-frame owners and oversized stacks atomically', () => {
+  const db = new DatabaseSync(':memory:'),
+    doc = fixture(),
+    store = storage(db);
+  try {
+    const original = snapshot(doc);
+    store.write('poster', original, doc, true);
+    for (const [id, stack] of [
+      ['button', [{ kind: 'square', size: 8 }]],
+      ['frame', []],
+      ['frame', Array(9).fill({ kind: 'square', size: 8 })],
+      ['frame', [{ kind: 'square', size: 0 }]],
+      ['frame', [{ kind: 'square', size: 20, extra: 'bad' }]],
+      ['frame', [{ kind: 'rows', alignment: 'stretch', count: 0, gutter: 12, margin: 4 }]],
+    ]) {
+      const copy = new LoroDoc();
+      copy.import(original);
+      copy.getMap('shapes').get(id).set('layoutGrids', stack);
+      assert.throws(() => store.write('poster', snapshot(copy), copy));
+      assert.equal(store.read('poster').revision, 1);
+      assert.deepEqual(store.load('poster'), original);
+      copy.free();
+    }
+  } finally {
+    doc.free();
+    db.close();
+  }
 });

@@ -229,3 +229,207 @@ test('pending design moves keep the last local geometry in SQL and omit review m
   doc.free();
   db.close();
 });
+
+test('mixed flow sources retain their SQL links through shape changes, review projection and deletion', () => {
+  const db = new DatabaseSync(':memory:'),
+    store = storage(db),
+    doc = new LoroDoc();
+  const rows = doc.getMap('shapes'),
+    meta = doc.getMap('meta');
+  meta.set('version', 1);
+  meta.set('title', 'Mixed flow');
+  function add(id, kind, patch = {}) {
+    const row = rows.setContainer(id, new LoroMap());
+    for (const [key, value] of Object.entries({
+      kind,
+      z: 1,
+      geometry: { x: 120, y: 20, width: 160, height: 120, angle: 0 },
+      ink: '#112233',
+      fill: '#ffffff',
+      size: 18,
+      text: id,
+      ...patch,
+    }))
+      row.set(key, value);
+    return row;
+  }
+  const source = add('decision', 'diamond', { text: 'Approve?' });
+  add('draft', 'note');
+  add('start', 'frame', { sourceNote: 'draft' });
+  const screen = add('step', 'frame', { sourceNote: 'decision', storyRoot: 'start' });
+  add('unsupported', 'text');
+  const snap = () => doc.export({ mode: 'snapshot' });
+  store.write('room', snap(), doc, true);
+  const links = () =>
+    db
+      .prepare("SELECT source, target FROM relations WHERE room='room' AND kind='sourceNote' ORDER BY source")
+      .all()
+      .map((row) => [row.source, row.target]);
+  assert.deepEqual(links(), [
+    ['shape:start', 'shape:draft'],
+    ['shape:step', 'shape:decision'],
+  ]);
+  for (const kind of ['rect', 'ellipse', 'diamond', 'triangle', 'star', 'polygon', 'callout', 'chevron']) {
+    source.set('kind', kind);
+    store.write('room', snap(), doc);
+    assert.equal(links().length, 2);
+    const loaded = store.read('room').data;
+    assert.equal(loaded.shapes.find((s) => s.id === 'step').sourceNote, 'decision');
+    assert.equal(loaded.shapes.find((s) => s.id === 'decision').kind, kind);
+    assert.doesNotMatch(JSON.stringify(toGraph(reviewDocument(loaded))), /sourceNote|storyRoot/);
+  }
+  const prior = store.read('room').revision;
+  screen.set('sourceNote', 'unsupported');
+  assert.throws(() => store.write('room', snap(), doc));
+  assert.equal(store.read('room').revision, prior);
+  assert.equal(links().length, 2);
+  screen.set('sourceNote', 'decision');
+  rows.delete('decision');
+  store.write('room', snap(), doc);
+  assert.deepEqual(links(), [['shape:start', 'shape:draft']]);
+  assert.equal(store.read('room').data.shapes.find((s) => s.id === 'step').sourceNote, undefined);
+  assert.deepEqual(db.prepare('pragma foreign_key_check').all(), []);
+  doc.free();
+  db.close();
+});
+
+test('long flow numbering persists the full decimal index, omits author baselines from review and rejects invalid indices', () => {
+  const db = new DatabaseSync(':memory:'),
+    store = storage(db),
+    doc = new LoroDoc();
+  const rows = doc.getMap('shapes'),
+    meta = doc.getMap('meta');
+  meta.set('version', 1);
+  meta.set('title', 'Long flow');
+  for (let i = 1; i <= 105; i++) {
+    const id = 'step' + i,
+      value = String(i).padStart(2, '0');
+    const row = rows.setContainer(id, new LoroMap());
+    for (const [k, v] of Object.entries({
+      kind: 'text',
+      geometry: { x: 0, y: i * 92, width: 240, height: 80, angle: 0 },
+      ink: '#112233',
+      fill: '#ffffff',
+      size: 24,
+      z: i,
+      text: value,
+      storySlot: { role: 'index', value, ink: '#112233' },
+    }))
+      row.set(k, v);
+  }
+  const save = (create) => store.write('book', doc.export({ mode: 'snapshot' }), doc, create);
+  save(true);
+  const all = store.read('book').data;
+  assert.equal(all.shapes.length, 105);
+  for (let i = 1; i <= 105; i++) {
+    const stored = all.shapes.find((s) => s.id === 'step' + i);
+    assert.equal(stored.storySlot.value, String(i).padStart(2, '0'));
+    assert.equal(stored.text, stored.storySlot.value);
+  }
+  assert.doesNotMatch(JSON.stringify(reviewDocument(all)), /storySlot/);
+  const item = rows.get('step105');
+  for (const value of ['1', '01a', '0100', '-13', '1.2', '100000', '50001', ' 99', '1e2']) {
+    item.set('storySlot', { role: 'index', value, ink: '#112233' });
+    assert.throws(() => save(false));
+    assert.equal(store.read('book').revision, 1);
+  }
+  item.set('storySlot', { role: 'index', value: '1000', ink: '#112233' });
+  save(false);
+  const restored = new LoroDoc();
+  restored.import(store.load('book'));
+  assert.deepEqual(toGraph(project(restored)), toGraph(store.read('book').data));
+  assert.equal(store.read('book').data.shapes.at(-1).storySlot.value, '1000');
+  restored.free();
+  doc.free();
+  db.close();
+});
+
+test('choice sources survive SQLite normalization, a restart and movement, and leave no dangling edges', () => {
+  const db = new DatabaseSync(':memory:'),
+    store = storage(db),
+    doc = new LoroDoc();
+  const rows = doc.getMap('shapes'),
+    meta = doc.getMap('meta');
+  meta.set('version', 1);
+  meta.set('title', 'Print routes');
+  const put = (id, kind, patch = {}) => {
+    const r = rows.setContainer(id, new LoroMap());
+    for (const [name, value] of Object.entries({
+      kind,
+      z: 1,
+      geometry: { x: 0, y: 0, width: 100, height: 80, angle: 0 },
+      fill: '#ffffff',
+      ink: '#102339',
+      text: id,
+      size: 18,
+      ...patch,
+    }))
+      r.set(name, value);
+    return r;
+  };
+  put('decision', 'diamond');
+  put('done', 'note');
+  put('a', 'wire', { from: 'decision', to: 'done', text: 'Express' });
+  put('b', 'wire', { from: 'decision', to: 'done', text: 'Standard' });
+  put('start', 'frame', { sourceNote: 'decision' });
+  put('end', 'frame', { sourceNote: 'done', storyRoot: 'start' });
+  const button = put('first', 'button', {
+    parent: 'start',
+    to: 'end',
+    storySlot: { role: 'action', value: 'Express' },
+    sourceWire: 'a',
+  });
+  put('second', 'button', {
+    parent: 'start',
+    to: 'end',
+    storySlot: { role: 'action', value: 'Standard' },
+    sourceWire: 'b',
+  });
+  const snap = () => doc.export({ mode: 'snapshot' });
+  store.write('live', snap(), doc, true);
+  const stored = () =>
+    db
+      .prepare("SELECT source,target FROM relations WHERE room='live' AND kind='sourceWire' ORDER BY source")
+      .all()
+      .map((e) => [e.source, e.target]);
+  assert.deepEqual(stored(), [
+    ['shape:first', 'shape:a'],
+    ['shape:second', 'shape:b'],
+  ]);
+  assert.equal(
+    db
+      .prepare("SELECT COUNT(*) AS n FROM entities WHERE json_extract(properties,'$.sourceWire') IS NOT NULL")
+      .get().n,
+    0,
+  );
+  const previous = doc.frontiers();
+  button.set('geometry', { x: 12, y: 24, width: 100, height: 60, angle: 0 });
+  store.write('live', snap(), doc, false, previous);
+  const reopened = storage(db),
+    copy = new LoroDoc();
+  copy.import(reopened.load('live'));
+  assert.deepEqual(toGraph(reopened.read('live').data), toGraph(project(copy)));
+  assert.equal(reopened.read('live').data.shapes.find((s) => s.id === 'first').x, 12);
+  assert.doesNotMatch(
+    JSON.stringify(toGraph(reviewDocument(reopened.read('live').data))),
+    /sourceWire|storySlot|sourceNote/,
+  );
+  const before = reopened.read('live').revision;
+  for (const bad of ['missing', 'done', 'first']) {
+    button.set('sourceWire', bad);
+    assert.throws(() => reopened.write('live', snap(), doc));
+    assert.equal(reopened.read('live').revision, before);
+    assert.equal(stored().length, 2);
+  }
+  button.set('sourceWire', 'a');
+  rows.delete('a');
+  reopened.write('live', snap(), doc);
+  assert.deepEqual(stored(), [['shape:second', 'shape:b']]);
+  rows.delete('decision');
+  reopened.write('live', snap(), doc);
+  assert.deepEqual(stored(), []);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+  copy.free();
+  doc.free();
+  db.close();
+});

@@ -12,6 +12,34 @@ A small, single-process collaboration service for the [Foldot canvas](https://gi
 
 Use [Foldot Server alpha.80](https://github.com/foldot/foldot-server/releases/tag/v0.1.0-alpha.80) with the matching editor and SDK, or build all three from main. Back up the data directory before upgrading. Earlier release archives keep their original names.
 
+## Layout grids
+
+On this development branch, the optional `layoutGrids` property of a frame stores up to eight editor overlays. The server validates shape ownership, track counts, dimensions, colors and opacity. Square spacing and fixed track sizes are stored in board units. Stretch widths are derived from the frame. Each frame's stack is a single collaboration value, independent of the geometry register.
+
+SQLite stores this property on the frame entity alongside the snapshot. View-only projections omit it. No database migration is required. Upgrade the editor, SDK and server together. Earlier validators may reject this property.
+
+## Rulers and guides
+
+On this development branch, the page entity in `foldot.board/1` can carry a `guides` array. A guide has a page-local ID, an axis (`x` or `y`), a finite position in board units and an optional lock. Each page accepts up to 512 guides. A snapshot stores each guide separately so concurrent work on different lines survives a merge. SQLite persists the projected page properties in the same transaction as the snapshot. No database migration is required.
+
+The review projection omits guides. Editor clients receive them, including in editable files and room history. Upgrade Canvas, SDK and Server together before using this in shared rooms. An older client can omit the guides on save.
+
+## Turn a sticky note into a decision
+
+On this development branch a note and a diagram shape share a stable entity ID when converted. SQLite commits the snapshot, type, properties and relations together. Wires, pinned comments and generated screens retain their endpoints.
+
+When a collaborator edits star geometry or text fitting during a switch to a note, the shared projection hides incompatible settings while preserving the underlying edits for undo. Imported documents still require properties valid for the declared type. Upgrade the server with the editor and SDK before using this in a room. The contract remains `foldot.board/1` and the database needs no migration.
+
+## Trace a prototype button
+
+This development branch accepts the optional `sourceWire` relation in `foldot.board/1`. A generated action button can refer to a diagram wire on the same page. SQLite stores the edge in `relations` alongside the existing navigation edge. The snapshot and structured graph retain the same association. The view-only projection strips it. No table migration is needed.
+
+Use the matching Canvas and SDK builds. Back up the database before upgrading. Existing boards without this edge remain readable. Earlier validators may reject boards using it. **Save without choice links** exports an editable copy for the preceding reader.
+
+## Long prototypes
+
+Generated screen numbers keep their two-digit form through 99. Larger indices use plain decimal text. The shared validator checks the `storySlot` index against the board object limit. SQLite keeps this authoring baseline on the entity. Review data omits it. The schema stays unchanged. Use matching Canvas, SDK and Server builds before saving step 100 or later. [Try a long flow](https://github.com/foldot/foldot/blob/main/docs/guide.md#navigate-a-long-prototype)
+
 ## Fit text to shape
 
 The optional boolean `fitText` on a diagram shape travels with the entity and its room snapshot. SQLite stores the full label and authored typography. Clients measure the available space when displaying or exporting a shape. No SQL migration is required. Older validators reject the new field. Update Canvas, SDK and Server together before enabling it. [Try the example](https://github.com/foldot/foldot/blob/main/docs/guide.md#fit-text-to-shape)
@@ -38,7 +66,7 @@ A geometry edit on one page can move layers on another. Rooms containing layout 
 
 ## Update from notes
 
-On main, generated frames store a `sourceNote` relation to a note on the same page. Other frames in the same set point to its entry frame through `storyRoot`. The two links use the existing SQLite relations table. Text, button and accent layers can carry a `storySlot` property with the role and last generated value. This lets the editor preserve a hand-written label when notes change. The server validates links, roles, value types and bounds as part of the shared `foldot.board/1` contract.
+Generated frames store a `sourceNote` relation to a sticky note or diagram shape on the same page. The relation keeps the same target when a shape changes its outline. Upgrade all three projects before sharing a flow with diagram sources. Other frames in the same set point to its entry frame through `storyRoot`. The two links use the existing SQLite relations table. Text, button and accent layers can carry a `storySlot` property with the role and last generated value. This lets the editor preserve a hand-written label when notes change. The server validates links, roles, value types and bounds as part of the shared `foldot.board/1` contract.
 
 Deleting a source clears the relation and leaves the screen intact. Full snapshots and editable boards contain the authoring links and baseline values. The view projection omits these fields, but visible notes are still reviewable. Older readers including alpha.80 predate the optional fields. Use matching builds. [SDK example](https://github.com/foldot/foldot-sdk#update-from-notes)
 
