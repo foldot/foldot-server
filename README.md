@@ -12,6 +12,12 @@ A small, single-process collaboration service for the [Foldot canvas](https://gi
 
 Use [Foldot Server alpha.80](https://github.com/foldot/foldot-server/releases/tag/v0.1.0-alpha.80) with the matching editor and SDK, or build all three from main. Back up the data directory before upgrading. Earlier release archives keep their original names.
 
+## Layout grids
+
+On this development branch, the optional `layoutGrids` property of a frame stores up to eight editor overlays. The server validates shape ownership, track counts, dimensions, colors and opacity. Square spacing and fixed track sizes are stored in board units. Stretch widths are derived from the frame. Each frame's stack is a single collaboration value, independent of the geometry register.
+
+SQLite stores this property on the frame entity alongside the snapshot. View-only projections omit it. No database migration is required. Upgrade the editor, SDK and server together. Earlier validators may reject this property.
+
 ## Rulers and guides
 
 On this development branch, the page entity in `foldot.board/1` can carry a `guides` array. A guide has a page-local ID, an axis (`x` or `y`), a finite position in board units and an optional lock. Each page accepts up to 512 guides. A snapshot stores each guide separately so concurrent work on different lines survives a merge. SQLite persists the projected page properties in the same transaction as the snapshot. No database migration is required.
