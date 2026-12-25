@@ -40,13 +40,13 @@ Upgrade the canvas, SDK and server together before sharing these text style link
 
 ## Review design layers
 
-On main, a linked copy can carry an optional `designChange` property. A value of `moved` preserves its current geometry until its new parent is accepted. A value of `removed` records a source deletion after the instance reference has been cleared. The server validates these markers, stores them with the entity and omits them from the review projection. Applying an edit batch uses the existing snapshot and graph transaction.
+In 0.1.0, a linked copy can carry an optional `designChange` property. A value of `moved` preserves its current geometry until its new parent is accepted. A value of `removed` records a source deletion after the instance reference has been cleared. The server validates these markers, stores them with the entity and omits them from the review projection. Applying an edit batch uses the existing snapshot and graph transaction.
 
 Upgrade SDK, Canvas and Server together before sharing boards with pending changes. The contract remains `foldot.board/1`. Earlier builds cannot read the new optional property. [Editor workflow](https://github.com/foldot/foldot/blob/v0.1.0/docs/guide.md#review-design-layers) · [SDK integration](https://github.com/foldot/foldot-sdk#review-design-layers)
 
 ## Follow screen layout
 
-On main, linked screens use the existing `instanceOf` relation and an optional `layoutLink` object on the instance. Its numeric keys are local overrides for `x`, `y`, `width`, `height` and `angle`. An empty object follows all applicable fields. Branch buttons may also store `above` from 1 to 11. The server validates these values before committing a room.
+In 0.1.0, linked screens use the existing `instanceOf` relation and an optional `layoutLink` object on the instance. Its numeric keys are local overrides for `x`, `y`, `width`, `height` and `angle`. An empty object follows all applicable fields. Branch buttons may also store `above` from 1 to 11. The server validates these values before committing a room.
 
 A geometry edit on one page can move layers on another. Rooms containing layout links therefore use the shared SDK projection for every geometry commit. SQLite stores the effective coordinates and local overrides alongside the exact collaborative snapshot. A partial index lets other rooms keep their incremental geometry path. Review documents omit the layout and instance metadata. The contract stays `foldot.board/1`. Upgrade the server and editors together before enabling layout links. Older builds reject the optional field.
 
@@ -60,27 +60,27 @@ Deleting a source clears the relation and leaves the screen intact. Full snapsho
 
 ## Diagram bends
 
-On main, an optional numeric `bend` property on a wire records a user-adjusted curve. The accepted range is −10000 to 10000 board units. A missing value enables automatic routing. The existing `from` and `to` relations determine the endpoints. SQLite persists the property and snapshot together. Clients derive the ports, curve and label position. Update clients and server together before saving a bend. Older readers can reject this property.
+In 0.1.0, an optional numeric `bend` property on a wire records a user-adjusted curve. The accepted range is −10000 to 10000 board units. A missing value enables automatic routing. The existing `from` and `to` relations determine the endpoints. SQLite persists the property and snapshot together. Clients derive the ports, curve and label position. Update clients and server together before saving a bend. Older readers can reject this property.
 
 The same wire can persist a hex stroke color, weight, dash pattern and one of three arrowhead modes. The validator rejects unknown patterns and arrowhead values before committing a checkpoint. [SDK fields](https://github.com/foldot/foldot-sdk#wire-styling-and-keyboard-access)
 
 ## Style each end of a connector
 
-On main, wire entities can store `startTip` and `endTip` as separate optional properties. Each takes `none`, `open`, `arrow`, `triangle`, `diamond`, `circle` or `bar`. Missing values inherit the corresponding end of the existing `arrowheads` preset. SQLite stores only the authored properties. A tip change preserves the `from` and `to` relationships. Unknown values and tip properties on other entity types fail validation before storage.
+In 0.1.0, wire entities can store `startTip` and `endTip` as separate optional properties. Each takes `none`, `open`, `arrow`, `triangle`, `diamond`, `circle` or `bar`. Missing values inherit the corresponding end of the existing `arrowheads` preset. SQLite stores only the authored properties. A tip change preserves the `from` and `to` relationships. Unknown values and tip properties on other entity types fail validation before storage.
 
 Keep editor, SDK and server on matching builds. The schema remains `foldot.board/1`. Existing boards need no rewrite. Older readers including alpha.80 cannot read the new fields. [SDK example](https://github.com/foldot/foldot-sdk#style-each-end-of-a-connector)
 
 ## Connect anywhere on a shape
 
-On main, either wire endpoint can store a local position as `{u, v}` in its existing `fromPort` or `toPort` property. The validator accepts only two finite numbers from 0 to 1. Named side strings and omitted properties retain their meaning. Each end merges independently, with both coordinates stored together. SQLite and binary checkpoints keep the same from and to relationships. Upgrade the SDK, server and editor together before exchanging custom positions.
+In 0.1.0, either wire endpoint can store a local position as `{u, v}` in its existing `fromPort` or `toPort` property. The validator accepts only two finite numbers from 0 to 1. Named side strings and omitted properties retain their meaning. Each end merges independently, with both coordinates stored together. SQLite and binary checkpoints keep the same from and to relationships. Upgrade the SDK, server and editor together before exchanging custom positions.
 
 ## Connect from a side
 
-On main, the optional wire properties `fromPort` and `toPort` store local side names. The side names are top, right, bottom and left. The existing from and to relations still identify the objects. The editor computes the visible attachments from the projected scene. SQLite stores only the side choice, so moving a card requires no wire update. Invalid side names and side properties on non-wire objects fail validation. Upgrade all components together before sharing pinned wires.
+In 0.1.0, the optional wire properties `fromPort` and `toPort` store local side names. The side names are top, right, bottom and left. The existing from and to relations still identify the objects. The editor computes the visible attachments from the projected scene. SQLite stores only the side choice, so moving a card requires no wire update. Invalid side names and side properties on non-wire objects fail validation. Upgrade all components together before sharing pinned wires.
 
 ## Automatic connector routing
 
-On main, an optional Boolean `autoRoute` on a wire is stored with its other properties. The SDK recomputes detours from visible objects. Moving a card changes its own geometry without writing generated corners or extra relations to the wire. The server validates the property for snapshots, updates and SQLite reads. Use matching 0.1.0 builds, including for live reviews. Alpha.80 predates this property.
+In 0.1.0, an optional Boolean `autoRoute` on a wire is stored with its other properties. The SDK recomputes detours from visible objects. Moving a card changes its own geometry without writing generated corners or extra relations to the wire. The server validates the property for snapshots, updates and SQLite reads. Use matching 0.1.0 builds, including for live reviews. Alpha.80 predates this property.
 
 ## Waypoints and labels
 
